@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+
+# Virtuelno okruženje
+.venv/
+venv/
+
+# Lokalna baza podataka
+instance/
+*.db
+*.sqlite
+*.sqlite3
+
+# Lozinke i API ključevi
+.env
+.env.*
+
+# VS Code
+.vscode/
