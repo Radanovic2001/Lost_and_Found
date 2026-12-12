@@ -6,8 +6,13 @@ __pycache__/
 .venv/
 venv/
 
-# Lokalna baza podataka
+# Lokalna konfiguracija i izvozi baze
 instance/
+*.sql
+*.sql.gz
+# Izuzeci za pregledane projektne skripte bez poverljivih podataka
+!/sql/kreiranje-baze.sql
+!/sql/probni-podaci.sql
 *.db
 *.sqlite
 *.sqlite3

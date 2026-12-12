@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}400 · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="greska">
+    <strong>400</strong>
+    <h1>Slanje obrasca nije uspelo</h1>
+    <p>Osvežite stranicu sa obrascem i pokušajte ponovo.</p>
+    <a class="dugme" href="{{ url_for('main.pocetna') }}">Nazad na početnu</a>
+</section>
+{% endblock %}

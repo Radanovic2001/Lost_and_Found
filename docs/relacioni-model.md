@@ -4,7 +4,15 @@
 
 Baza podataka aplikacije Lost & Found zasniva se na prethodno izrađenom ER modelu i sadrži osam međusobno povezanih tabela.
 
-Za implementaciju baze podataka koristiće se SQLite i SQLAlchemy.
+Od Faze 2 koristiće se MariaDB uz Flask-SQLAlchemy i PyMySQL. Sledeći koraci su plan povezivanja. U Fazi 1 aplikacija nema vezu sa bazom.
+
+### Plan rada sa bazom
+
+1. Svaki član u XAMPP-u pokreće lokalni MariaDB servis i kroz phpMyAdmin priprema praznu bazu sa skupom znakova `utf8mb4` i zasebnim lokalnim nalogom. Tabele oba člana nastaju iz istih modela i koriste InnoDB radi transakcija i stranih ključeva.
+2. U `models.py` koristiti `from flask_sqlalchemy import SQLAlchemy` i `db = SQLAlchemy()`. U `create_app()` učitati lokalne vrednosti `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` i `DB_PASSWORD`. Port pretvoriti u ceo broj. Pomoću `URL.create()` iz paketa `sqlalchemy` zadati drajver `mysql+pymysql`, odvojene parametre veze i `query={"charset": "utf8mb4"}`. Rezultat postaviti u `SQLALCHEMY_DATABASE_URI` pre `db.init_app(app)`.
+3. Klase nasleđuju `db.Model`. Eksplicitno navesti `__tablename__`, `db.Column()`, `primary_key`, `db.ForeignKey()`, `nullable` i `unique` prema tabelama. Za jedinstven par prijava koristiti zajedničko ograničenje. Za SAGLASNOST oba ključa nose `primary_key=True`. Koristiti `db.relationship()` gde pojednostavljuje čitanje, uz izričit izbor stranog ključa za svaku od dve veze ka PRIJAVA.
+4. U narednim poslovnim modulima za liste koristiti `db.select()`, `where()`, `order_by()` i `db.session.scalars()`. Za pojedinačni zapis koristiti `db.get_or_404()` i zasebno proveriti ovlašćenje.
+5. Za unos koristiti `db.session.add()`, za izmenu ažurirati učitani objekat, a za dozvoljeno fizičko brisanje prijave `db.session.delete()`. Povezane promene završiti jednim `db.session.commit()`. Pri grešci izvršiti `db.session.rollback()`. Ne brisati zavisne zapise kaskadno da bi se zaobišla zabrana brisanja.
 
 Tabele su podeljene prema poslovnim procesima:
 

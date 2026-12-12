@@ -33,8 +33,10 @@ Za razvoj aplikacije koristiti:
 - Jinja2
 - HTML
 - CSS
-- SQLAlchemy
-- SQLite
+- MariaDB uz XAMPP i phpMyAdmin za lokalni rad
+- Flask-SQLAlchemy i PyMySQL
+- Flask-WTF za CSRF zaštitu
+- Python unittest i Flask test client
 - Git
 - GitHub
 
@@ -45,13 +47,13 @@ Ne uvoditi dodatne biblioteke, razvojne okvire ili tehnologije bez prethodnog od
 ## 4. Predložena struktura projekta
 
 - app.py – pokretanje i konfiguracija Flask aplikacije.
-- models.py – SQLAlchemy modeli baze podataka.
+- models.py – Flask-SQLAlchemy modeli baze podataka od Faze 2.
 - routes/ – rute i funkcije poslovnih procesa.
 - templates/ – HTML i Jinja2 šabloni.
 - static/css/ – CSS fajlovi.
 - static/js/ – JavaScript fajlovi, ukoliko su potrebni.
 - static/images/ – slike i grafički elementi.
-- instance/ – lokalna SQLite baza podataka.
+- instance/ – opciona lokalna konfiguracija izvan Git evidencije.
 - tests/ – testovi funkcionalnosti.
 - docs/ – projektna dokumentacija.
 - requirements.txt – potrebne Python biblioteke.
@@ -151,7 +153,7 @@ Zadužen za proces prijave predmeta:
 - Izmenu i dozvoljeno brisanje prijava.
 - Evidentiranje podudarnosti.
 
-### Drugi član tima
+### Drugi član tima – Tara
 
 Zadužen za proces preuzimanja predmeta:
 
@@ -200,6 +202,14 @@ Tekst korisničkog interfejsa treba da bude na srpskom jeziku, latinicom i ekavi
 
 ## 10. Pravila pisanja programskog koda
 
+Prednost imaju funkcije, metode i način programiranja obrađeni na fakultetskim predavanjima i vežbama. Birati najjednostavnije razumljivo rešenje koje čuva sve potrebne bezbednosne mehanizme i odobrena poslovna pravila.
+
+Ako je neophodna konstrukcija koja nije obrađena na nastavi, objasniti čemu služi, kako radi i zašto je potrebna baš na tom mestu u projektu. Ako nastavni materijali nisu dostupni, navesti šta nije bilo moguće proveriti.
+
+Zadržati jednostavnu funkciju create_app() za izolovane testove i Blueprint module po funkcionalnostima. Koristiti jasne view funkcije i render_template(). Za pretragu koristiti GET i request.args.get(), a za promene POST i request.form.get(). Kod zajedničkih ruta razlikovati metode preko request.method. Posle uspešne promene po potrebi koristiti flash() i redirect(url_for(...), code=303). Za nedozvoljen pristup koristiti abort().
+
+U Jinja2 šablonima koristiti extends, block, url_for, uslove, petlje i for/else za prazne rezultate. Prikazati greške uz polja i zadržati bezbedne vrednosti posle neuspešne validacije. Lozinke ne vraćati u obrazac.
+
 - Pisati jednostavan, pregledan i razumljiv kod.
 - Koristiti smisleno imenovanje promenljivih, funkcija i klasa.
 - Poštovati nazive atributa iz relacionog modela.
@@ -213,6 +223,8 @@ Tekst korisničkog interfejsa treba da bude na srpskom jeziku, latinicom i ekavi
 - Objasniti nove delove koda tako da ih studenti mogu razumeti i predstaviti na odbrani projekta.
 
 ## 11. Bezbednost aplikacije
+
+Koristiti Werkzeug za heširanje i proveru lozinki, Flask session za identitet i CSRFProtect iz Flask-WTF za zaštitu obrazaca. Svaki POST obrazac mora sadržati skriveno polje csrf_token. Pre uvođenja obrazaca zahtevati podešen SECRET_KEY. Pristupne podatke učitati iz okruženja ili lokalne konfiguracije. Posle greške pri upisu obavezno izvršiti db.session.rollback().
 
 - Lozinke čuvati isključivo u heširanom obliku.
 - Proveravati identitet prijavljenog korisnika.
@@ -287,7 +299,7 @@ Nakon odobrenja:
 3. Proveriti usklađenost sa poslovnim pravilima.
 4. Izvršiti dostupne testove.
 5. Ispraviti utvrđene greške.
-6. Objasniti implementirani kod.
+6. Nakon svake faze pripremiti detaljno objašnjenje napisanog koda za studentsku odbranu. Po fajlovima objasniti ulogu funkcija, parametre i povratne vrednosti, značenje promenljivih, uslove i grananja. Za svaki upit objasniti koje podatke čita ili menja i kako se rezultat koristi. Na konkretnom primeru pratiti tok izvršavanja od ulaza do rezultata, uključujući provere, uspešan ishod i postupanje u slučaju greške.
 7. Navesti sve kreirane i izmenjene fajlove.
 8. Navesti probleme, ograničenja i otvorena pitanja.
 9. Predložiti odgovarajuću commit poruku.
@@ -305,6 +317,10 @@ Korišćenje veštačke inteligencije ne oslobađa članove tima odgovornosti za
 Dokumentaciju o korišćenju veštačke inteligencije pripremiti u skladu sa zahtevima predmeta.
 
 ## 16. Kriterijumi završetka projekta
+
+Za predaju demonstrirati zaokružen proces od prijave do potvrđene predaje kroz povezane tabele u MariaDB. Pokazati sva četiri CRUD postupka na nivou aplikacije, pretragu, filtriranje i serversku validaciju. Matija implementira fizičko brisanje samo sopstvene aktivne prijave bez podudarnosti i drugih zavisnih zapisa.
+
+Dokumentovati uspešne, neuspešne i granične slučajeve sa očekivanim i stvarnim ishodima. Održavati urednu Git istoriju i konkretnu podelu rada. README mora opisati pokretanje iz novog foldera i pripremu izmišljenih probnih podataka. Za konačnu predaju iz razvojne evidencije pripremiti zaseban AI statement prema šablonu fakulteta. Oba člana moraju razumeti sav predati kod.
 
 Projekat se smatra završenim kada:
 

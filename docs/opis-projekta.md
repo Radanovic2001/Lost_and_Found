@@ -205,8 +205,11 @@ Za razvoj aplikacije planirano je korišćenje sledećih tehnologija:
 - HTML – struktura veb stranica.
 - CSS – vizuelni izgled aplikacije.
 - Jinja2 – dinamički prikaz podataka.
-- SQLAlchemy – komunikacija sa bazom podataka.
-- SQLite – relaciona baza podataka.
+- Flask-WTF – CSRF zaštita.
+- MariaDB – trajno čuvanje podataka od Faze 2.
+- Flask-SQLAlchemy i PyMySQL – modeli i povezivanje sa MariaDB.
+- XAMPP i phpMyAdmin – lokalni servis baze i upravljanje bazom.
+- Python unittest i Flask test client – automatske provere.
 - Git – upravljanje verzijama programskog koda.
 - GitHub – zajednički razvoj aplikacije.
 
@@ -238,6 +241,8 @@ Zadužen je za proces preuzimanja predmeta:
 
 ## 9. Bezbednost aplikacije
 
+U Fazi 1 registrovan je CSRFProtect. Budući POST obrasci sadržaće skriveni CSRF token. Autentifikacija će koristiti Werkzeug za lozinke i Flask session za identitet. Server će proveravati ulogu, vlasništvo i unose, a pri grešci poništiti nepotpunu transakciju. Nakon uspešnog POST zahteva sledi preusmeravanje sa kodom 303 gde je primenljivo.
+
 Aplikacija treba da obezbedi:
 
 - Čuvanje lozinki u heširanom obliku.
@@ -249,6 +254,10 @@ Aplikacija treba da obezbedi:
 - Sprečavanje neovlašćenog odobravanja zahteva i pokretanja sporova.
 
 ## 10. Prioriteti razvoja
+
+Za odbranu treba demonstrirati zaokružen tok od dve prijave preko provere vlasništva do primopredaje i zatvaranja povezanih prijava. CRUD na nivou aplikacije obuhvata unos, pregled, izmenu i fizičko brisanje sopstvene aktivne prijave bez povezanih zapisa. Matija razvija i pretragu i filtriranje. Tara vodi proces preuzimanja. Oba člana proveravaju povezane tabele, validaciju i trajno čuvanje podataka u MariaDB.
+
+Tim održava urednu Git istoriju i dokumentuje uspešne, neuspešne i granične slučajeve. Pre predaje oba člana proveravaju pokretanje iz novog foldera i pripremu probnih podataka prema README-u, objašnjavaju celokupan kod i pripremaju zaseban AI statement prema fakultetskom šablonu.
 
 Aplikacija treba da predstavlja funkcionalan i praktično primenljiv sistem za evidentiranje i vraćanje izgubljenih predmeta.
 

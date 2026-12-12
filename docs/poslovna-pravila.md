@@ -27,6 +27,7 @@
 - Odobrenjem zahteva obe povezane prijave prelaze iz statusa AKTIVNA u U_PROCESU_PREUZIMANJA.
 - Korisnik može pregledati i pretraživati aktivne prijave.
 - Korisnik može menjati ili brisati samo sopstvenu aktivnu prijavu bez ijedne podudarnosti ili drugog zavisnog zapisa. Od prve podudarnosti obe radnje su zabranjene, čak i ako su kasnije odbijeni svi zahtevi ili sama podudarnost.
+- Dozvoljeno brisanje fizički uklanja red iz PRIJAVA, na primer kada korisnik greškom dva puta unese isti predmet. Server proverava vlasništvo, status i zavisnosti pre brisanja. Zatvaranje prijava posle primopredaje čuva oba reda.
 - Nakon uspešne primopredaje odgovarajuće prijave dobijaju status ZATVORENA.
 - Zatvorene prijave ostaju evidentirane u bazi podataka.
 
