@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}404 · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="greska">
+    <strong>404</strong>
+    <h1>Stranica nije pronađena</h1>
+    <p>Proveri adresu ili se vrati na početnu stranicu.</p>
+    <a class="dugme" href="{{ url_for('main.pocetna') }}">Nazad na početnu</a>
+</section>
+{% endblock %}
