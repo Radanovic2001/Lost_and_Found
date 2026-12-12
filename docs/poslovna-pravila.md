@@ -9,6 +9,7 @@
 - Postoje dve korisničke uloge: običan korisnik i administrator.
 - Prilikom registracije korisniku se automatski dodeljuje uloga običnog korisnika.
 - Običan korisnik ne može samostalno promeniti svoju ulogu u administratorsku.
+- Prvi administratorski nalog kreira se kontrolisanom lokalnom Flask komandom. Lozinka se ne čuva u izvornom kodu.
 - Isti korisnik može prijavljivati izgubljene i pronađene predmete.
 - Korisnik može pregledati i menjati sopstvene profilne podatke.
 - Administrator ima posebna ovlašćenja za obradu prijava, podudarnosti, zahteva i sporova.
@@ -23,10 +24,9 @@
 - Datum gubitka ili pronalaska ne može biti u budućnosti.
 - Datum evidentiranja prijave sistem automatski beleži.
 - Nova prijava dobija status AKTIVNA.
+- Odobrenjem zahteva obe povezane prijave prelaze iz statusa AKTIVNA u U_PROCESU_PREUZIMANJA.
 - Korisnik može pregledati i pretraživati aktivne prijave.
-- Korisnik može menjati isključivo sopstvene prijave, ukoliko nisu uključene u aktivan proces preuzimanja.
-- Brisanje prijave dozvoljeno je samo ako ona nije povezana sa podudarnošću ili drugim poslovnim zapisima.
-- Prijava se ne može brisati ako bi time bio narušen integritet baze podataka.
+- Korisnik može menjati ili brisati samo sopstvenu aktivnu prijavu bez ijedne podudarnosti ili drugog zavisnog zapisa. Od prve podudarnosti obe radnje su zabranjene, čak i ako su kasnije odbijeni svi zahtevi ili sama podudarnost.
 - Nakon uspešne primopredaje odgovarajuće prijave dobijaju status ZATVORENA.
 - Zatvorene prijave ostaju evidentirane u bazi podataka.
 
@@ -34,27 +34,33 @@
 
 - Podudarnost povezuje jednu prijavu izgubljenog predmeta i jednu prijavu pronađenog predmeta.
 - Nije dozvoljeno povezivanje dve prijave gubitka ili dve prijave pronalaska.
+- Nije dozvoljeno povezivanje dve prijave istog korisnika.
+- Nova podudarnost je potencijalna. Odobrenjem povezanog zahteva postaje potvrđena.
 - Podudarnost mogu evidentirati isključivo administratori.
 - Administrator utvrđuje podudarnost na osnovu vrste, naziva, opisa, mesta i datuma događaja.
 - Ista kombinacija prijave gubitka i prijave pronalaska ne može biti evidentirana više puta.
 - Jedna prijava može imati više potencijalnih podudarnosti.
 - Korisnici mogu pregledati podudarnosti koje se odnose na njihove prijave.
 - Podudarnost ne predstavlja automatsku potvrdu vlasništva.
-- Utvrđena podudarnost predstavlja osnov za podnošenje zahteva za preuzimanje.
+- Administrator može odbiti potencijalnu podudarnost ako utvrdi da prijave opisuju različite predmete. Pre toga mora pojedinačno rešiti aktivne zahteve za tu podudarnost.
+- Odbijanje zahteva zbog nedovoljnih dokaza samo po sebi ne odbija podudarnost. Odbijena podudarnost ne dopušta nove zahteve.
+- Nakon odobrenja zahteva sistem odbija sve ostale potencijalne podudarnosti koje sadrže bilo koju od dve zauzete prijave.
 
 ## 4. ZAHTEV
 
-- Zahtev za preuzimanje mora biti povezan sa prethodno evidentiranom podudarnošću.
+- Zahtev se podnosi za potencijalnu podudarnost dve aktivne prijave.
 - Zahtev može podneti isključivo korisnik koji je evidentirao povezanu prijavu izgubljenog predmeta.
 - Identitet podnosioca zahteva utvrđuje se preko povezane podudarnosti i prijave gubitka.
-- Za istu podudarnost ne može postojati više istovremenih aktivnih zahteva.
-- Novi zahtev dobija status NA ČEKANJU.
-- Korisnik mora obrazložiti zahtev i dostaviti najmanje jedan dokaz o vlasništvu pre donošenja odluke.
+- Novi zahtev počinje u statusu NA_CEKANJU. Kada ga administrator preuzme, prelazi u U_OBRADI. Aktivni statusi su NA_CEKANJU, U_OBRADI i U_SPORU.
+- Aktivan ili odobren zahtev sprečava podnošenje drugog zahteva za istu podudarnost.
+- Posle odbijanja korisnik može podneti novi zahtev pod istim uslovima, uz novo obrazloženje i najmanje jedan novi dokaz. Prethodni zahtev, dokazi i odluka ostaju sačuvani.
+- Pri podnošenju korisnik mora obrazložiti zahtev i dostaviti najmanje jedan dokaz o vlasništvu.
 - Zahtev obrađuje administrator.
-- Administrator može odobriti ili odbiti zahtev.
+- Administrator iz statusa U_OBRADI donosi odluku ODOBREN ili ODBIJEN.
 - Prilikom donošenja odluke evidentiraju se datum i obrazloženje odluke.
-- Zahtev se ne može odobriti dok postoji nerešen spor koji utiče na utvrđivanje vlasništva.
-- Za isti pronađeni predmet ne može postojati više istovremeno odobrenih zahteva.
+- Pre odobravanja jednog zahteva administrator rešava sve relevantne sporove i pojedinačno odbija ostale aktivne konkurentske zahteve uz obrazloženje za svaki. Ako niko ne dokaže vlasništvo, može odbiti sve zahteve.
+- Administrator zajedno pregleda konkurentske zahteve koji dele prijavu pronalaska ili prijavu gubitka i pojedinačno obrazlaže svaku odluku.
+- Za istu prijavu pronalaska može postojati najviše jedan odobren zahtev. Isto ograničenje važi zasebno za prijavu gubitka, čak i kada su podudarnosti različite.
 - Odbijen zahtev ne omogućava razmenu kontakata niti primopredaju.
 - Odobren zahtev omogućava prelazak na proces davanja saglasnosti.
 - Korisnik može pratiti status sopstvenih zahteva.
@@ -79,14 +85,11 @@
 - Svaki spor mora biti povezan sa konkretnim zahtevom.
 - Administrator može pokrenuti spor ukoliko postoje konkurentski zahtevi, protivrečni dokazi ili nejasnoće u vezi sa vlasništvom.
 - Prilikom pokretanja spora administrator mora evidentirati razlog pokretanja.
-- Novi spor dobija status OTVOREN.
+- Za svaki sporni zahtev administrator otvara zaseban spor. Jedan zahtev može imati najviše jedan otvoren spor u datom trenutku. Spor dobija status OTVOREN, a zahtev prelazi iz U_OBRADI u U_SPORU.
 - Korisnik može pregledati status spora koji se odnosi na njegov zahtev.
 - Korisnik može dostaviti dodatne dokaze tokom trajanja spora.
 - Administrator pregleda raspoložive dokaze i donosi odluku.
-- Ukoliko više zahteva postoji za isti pronađeni predmet, administrator ih razmatra zajedno preko povezanih podudarnosti.
-- Prilikom rešavanja spora administrator mora evidentirati obrazloženje rešenja.
-- Nakon donošenja odluke spor dobija status REŠEN.
-- Administrator može odbiti sve konkurentske zahteve ukoliko nijedan korisnik nije dovoljno dokazao vlasništvo.
+- Administrator obrazlaže rešenje spora. Spor prelazi u RESEN, a zahtev se vraća u U_OBRADI radi zasebne odluke o zahtevu.
 - Primopredaja nije dozvoljena dok postoji nerešen spor koji utiče na odgovarajući zahtev.
 
 ## 7. SAGLASNOST
@@ -101,60 +104,48 @@
 - Ukoliko jedan korisnik odbije saglasnost, kontakt podaci ostaju zaštićeni.
 - Proces dogovaranja primopredaje preko aplikacije ne može se nastaviti bez obostrane saglasnosti.
 - Korisnik može promeniti odluku o saglasnosti pre završetka primopredaje.
-- Povlačenjem saglasnosti aplikacija prestaje da prikazuje kontakt podatke drugoj strani.
+- Kada bilo koji učesnik povuče saglasnost, aplikacija prestaje da prikazuje kontakte obema stranama. Podatke koje je korisnik već video nije moguće naknadno povući.
+- Dogovor, status i eventualna prva potvrda ostaju sačuvani. Sve dalje aktivnosti primopredaje blokirane su do ponovne obostrane saglasnosti. Tada se nastavlja isti zapis iz sačuvanog stanja.
 
 ## 8. PRIMOPREDAJA
 
 - Primopredaja mora biti povezana sa odobrenim zahtevom za preuzimanje.
-- Primopredaja se može organizovati nakon obostrane saglasnosti za razmenu kontakt podataka.
+- Nakon prve obostrane saglasnosti za razmenu kontakata sistem kreira zapis primopredaje u statusu „U dogovoru“. Mesto i termin mogu biti prazni do evidentiranja dogovora. Obe potvrde inicijalno imaju vrednost FALSE.
+- Sistem preuzima PRIMOPREDAJA.korisnik_id iz odobrenog zahteva. Ovaj atribut označava administratora koji je obrađivao predmet.
 - Korisnik koji je izgubio predmet i korisnik koji ga je pronašao samostalno dogovaraju mesto i termin predaje.
 - Administrator ne organizuje primopredaju i ne određuje mesto niti termin predaje.
-- Jedan od učesnika evidentira dogovoreno mesto i termin predaje u aplikaciji.
+- Bilo koji učesnik može evidentirati dogovoreno mesto i termin. Unos oba podatka menja status iz U_DOGOVORU u DOGOVORENA.
 - Oba učesnika imaju uvid u dogovorene podatke.
-- Podaci o mestu i terminu predaje mogu se menjati pre izvršene primopredaje.
+- Oba učesnika mogu menjati dogovor do prve potvrde, čak i ako je termin prošao. Posle prve potvrde mesto i termin su zaključani.
 - Za jedan zahtev može postojati najviše jedna evidencija primopredaje.
-- Vlasnik i pronalazač pojedinačno potvrđuju izvršenu primopredaju.
+- Vlasnik i pronalazač pojedinačno potvrđuju izvršenu primopredaju samo uz evidentirano mesto i termin. Server odbija svaku potvrdu pre dogovorenog termina. Sam protok vremena ne menja status.
+- Prva potvrda bilo kog učesnika menja status iz DOGOVORENA u CEKA_POTVRDU. Tek potvrda drugog učesnika menja status u ZAVRSENA.
 - Nijedan korisnik ne može potvrditi primopredaju umesto drugog korisnika.
 - Administrator ne može potvrditi primopredaju umesto učesnika.
 - Primopredaja se smatra uspešno izvršenom tek nakon potvrde obe strane.
 - Ukoliko jedna strana nije potvrdila primopredaju, proces ostaje nezavršen.
-- Nakon obe potvrde sistem automatski evidentira datum zatvaranja i zatvara povezane prijave.
+- Nakon obe potvrde sistem automatski evidentira datum zatvaranja, završava primopredaju i menja status obe povezane prijave iz U_PROCESU_PREUZIMANJA u ZATVORENA.
 - Završena primopredaja ostaje evidentirana u bazi podataka.
 - Administrator ima mogućnost pregleda statusa primopredaje.
 
+### Ograničenje nezavršenih procesa
+
+Sistem ne otkazuje automatski zahtev ili primopredaju. Ako saglasnost izostane, dogovor se ne postigne ili nedostaje potvrda, proces čeka ispunjenje uslova. Posle odobrenja obe prijave mogu neograničeno ostati u statusu U_PROCESU_PREUZIMANJA. Ne vraćaju se automatski u aktivnu pretragu i za njih se ne može odobriti drugi zahtev.
+
 ## 9. Statusi poslovnih procesa
 
-### Prijava
+U bazi se koriste tehničke oznake. Korisnički interfejs prikazuje srpske nazive iz iste vrste tabele, odgovarajućim redom.
 
-- AKTIVNA
-- U PROCESU PREUZIMANJA
-- ZATVORENA
+| Entitet | Vrednosti u bazi | Prikaz korisniku |
+|---|---|---|
+| PRIJAVA | AKTIVNA, U_PROCESU_PREUZIMANJA, ZATVORENA | Aktivna, U procesu preuzimanja, Zatvorena |
+| PODUDARNOST | POTENCIJALNA, POTVRDJENA, ODBIJENA | Potencijalna, Potvrđena, Odbijena |
+| ZAHTEV | NA_CEKANJU, U_OBRADI, U_SPORU, ODOBREN, ODBIJEN | Na čekanju, U obradi, U sporu, Odobren, Odbijen |
+| SPOR | OTVOREN, RESEN | Otvoren, Rešen |
+| SAGLASNOST | Nema zapisa, TRUE, FALSE | Nije data, Prihvaćena, Odbijena |
+| PRIMOPREDAJA | U_DOGOVORU, DOGOVORENA, CEKA_POTVRDU, ZAVRSENA | U dogovoru, Dogovorena, Čeka potvrdu, Završena |
 
-### Zahtev
-
-- NA ČEKANJU
-- U OBRADI
-- U SPORU
-- ODOBREN
-- ODBIJEN
-
-### Spor
-
-- OTVOREN
-- REŠEN
-
-### Saglasnost
-
-- NIJE DATA
-- PRIHVAĆENA
-- ODBIJENA
-
-### Primopredaja
-
-- U DOGOVORU
-- DOGOVORENA
-- ČEKA POTVRDU
-- ZAVRŠENA
+Prikaz saglasnosti izvodi se iz postojanja zapisa i vrednosti atributa saglasnost_za_kontakt.
 
 Promene statusa moraju pratiti dozvoljeni redosled poslovnih aktivnosti.
 

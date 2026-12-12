@@ -88,6 +88,8 @@ Tabela sadrži podatke o prijavljenim izgubljenim i pronađenim predmetima.
 - Datum prijave sistem automatski evidentira.
 - Datum događaja ne može biti u budućnosti.
 - Početni status prijave je AKTIVNA.
+- Samo podnosilac može menjati ili brisati aktivnu prijavu bez zavisnih zapisa. Proveravaju se oba strana ključa prema PRIJAVA u tabeli PODUDARNOST. Čak i odbijena podudarnost trajno sprečava obe radnje.
+- Odobrenjem zahteva obe povezane prijave prelaze iz AKTIVNA u U_PROCESU_PREUZIMANJA. Nakon obe potvrde primopredaje prelaze u ZATVORENA.
 
 ### Dozvoljeni statusi
 
@@ -117,10 +119,12 @@ Tabela povezuje prijave izgubljenih i pronađenih predmeta za koje je administra
 
 - Izgubljena prijava mora biti tipa GUBITAK.
 - Pronađena prijava mora biti tipa PRONALAZAK.
+- Prijave moraju pripadati različitim korisnicima.
 - Korisnik_id označava administratora koji obrađuje podudarnost.
 - Jedna prijava može učestvovati u više podudarnosti.
 - Kombinacija izgubljena_prijava_id i pronadjena_prijava_id mora biti jedinstvena.
 - Podudarnost ne predstavlja automatsku potvrdu vlasništva.
+- Odbijanje zahteva samo po sebi ne menja status podudarnosti. Ako su predmeti različiti, administrator može postaviti ODBIJENA tek po rešavanju aktivnih zahteva za tu podudarnost.
 
 ### Dozvoljeni statusi
 
@@ -159,7 +163,13 @@ Tabela sadrži podatke o zahtevima za preuzimanje predmeta i odlukama administra
 - Korisnik_id može biti prazan dok administrator ne preuzme zahtev na obradu.
 - Datum zahteva sistem automatski evidentira.
 - Datum i opis odluke popunjavaju se prilikom donošenja odluke.
-- Za isti pronađeni predmet ne može postojati više istovremeno odobrenih zahteva.
+- Zahtev i najmanje jedan dokaz čuvaju se u istoj transakciji. Dodatni dokazi dozvoljeni su tokom obrade ili spora.
+- Novi zahtev zahteva status POTENCIJALNA i dve aktivne prijave. Za isti podudarnost_id novi unos blokira svaki aktivan zahtev (NA_CEKANJU, U_OBRADI, U_SPORU) ili zahtev u statusu ODOBREN.
+- Posle odbijanja ponovni unos pod istim uslovima dobija novi zahtev_id, novo obrazloženje i najmanje jedan novi dokaz. Raniji zahtevi, dokazi i odluke ostaju sačuvani.
+- Preuzimanjem na obradu zahtev prelazi iz NA_CEKANJU u U_OBRADI. Iz U_OBRADI administrator pojedinačno obrazlaže svaku odluku. Pre odobrenja moraju biti rešeni svi relevantni sporovi i pojedinačno odbijeni svi drugi aktivni konkurentski zahtevi.
+- Za svaku prijavu gubitka i za svaku prijavu pronalaska dozvoljen je najviše jedan odobren zahtev. Preko PODUDARNOST proveravaju se zasebno izgubljena_prijava_id i pronadjena_prijava_id u svim podudarnostima. Jedinstvenost para sama ne obezbeđuje ovo pravilo.
+- Provere i upis odluke moraju sprečiti dvostruko odobrenje i pri istovremenoj obradi. Pri odobrenju se u istoj transakciji beleže administrator, datum i obrazloženje odluke i ažuriraju statusi zahteva, podudarnosti i obe prijave.
+- U toj transakciji nakon odobrenja sve ostale potencijalne podudarnosti koje dele izgubljena_prijava_id ili pronadjena_prijava_id sa potvrđenom podudarnošću dobijaju status ODBIJENA.
 
 ### Dozvoljeni statusi
 
@@ -226,6 +236,7 @@ Tabela sadrži podatke o sporovima koji nastaju prilikom utvrđivanja vlasništv
 - Spor može pokrenuti isključivo administrator.
 - Korisnik_id označava administratora koji obrađuje spor.
 - Svaki spor mora biti povezan sa konkretnim zahtevom.
+- Svaki sporni zahtev ima zaseban spor. Za isti zahtev_id može postojati najviše jedan spor sa statusom OTVOREN. Otvaranje menja status zahteva iz U_OBRADI u U_SPORU. Upis obrazloženog rešenja i statusa RESEN vraća zahtev u U_OBRADI.
 - Administrator mora evidentirati razlog pokretanja spora.
 - Običan korisnik može pratiti status spora i dostavljati dodatne dokaze.
 - Administrator donosi konačnu odluku.
@@ -271,7 +282,45 @@ Tabela evidentira pojedinačne saglasnosti korisnika za razmenu kontakt podataka
 - Kontakt podaci postaju dostupni tek kada oba korisnika daju saglasnost.
 - Administrator ne može dati saglasnost umesto korisnika.
 - Datum saglasnosti predstavlja datum i vreme poslednje evidentirane odluke korisnika.
+- Promena odluke ažurira postojeći zapis. Povlačenje saglasnosti pre završetka skriva kontakte i blokira dalje aktivnosti primopredaje do ponovne obostrane saglasnosti. Dogovor ostaje sačuvan.
 
 ## 10. Tabela PRIMOPREDAJA
 
-Tabela sadrži podatke
+Tabela čuva dogovor učesnika, njihove pojedinačne potvrde i završetak primopredaje.
+
+| Atribut | Tip | Ograničenje |
+|---|---|---|
+| primopredaja_id | INTEGER | PK |
+| zahtev_id | INTEGER | FK, UNIQUE, NOT NULL |
+| korisnik_id | INTEGER | FK, NOT NULL |
+| mesto_predaje | STRING(200) | NULL |
+| termin_predaje | DATETIME | NULL |
+| potvrda_vlasnika | BOOLEAN | NOT NULL, DEFAULT FALSE |
+| potvrda_pronalazaca | BOOLEAN | NOT NULL, DEFAULT FALSE |
+| status_primopredaje | STRING(30) | NOT NULL |
+| datum_zatvaranja | DATETIME | NULL |
+
+### Strani ključevi
+
+- zahtev_id → ZAHTEV.zahtev_id
+- korisnik_id → KORISNIK.korisnik_id
+
+### Pravila
+
+- Kada oba učesnika prvi put prihvate razmenu kontakata za odobren zahtev, sistem kreira jedan zapis sa statusom U_DOGOVORU. Ponovna obostrana saglasnost omogućava nastavak istog zapisa.
+- Sistem preuzima korisnik_id iz ZAHTEV.korisnik_id odobrenog zahteva. To je administrator koji je obrađivao predmet. On prati status i ne organizuje niti potvrđuje primopredaju.
+- Učesnici se utvrđuju preko obe prijave iz povezane podudarnosti. Sami dogovaraju mesto i termin. Oba polja mogu ostati prazna dok jedan učesnik ne evidentira dogovor.
+- Obe potvrde su početno FALSE. Svaki učesnik može dati samo svoju potvrdu. Bez obostrane saglasnosti ili uz relevantan nerešen spor primopredaja je blokirana.
+- Unos mesta i termina postavlja DOGOVORENA. Oba učesnika mogu menjati dogovor dok su obe potvrde FALSE, uključujući period nakon isteka termina.
+- Server dopušta potvrdu izvršene primopredaje samo ako su oba podatka upisana i trenutak potvrde je jednak ili kasniji od termin_predaje. Prva potvrda postavlja CEKA_POTVRDU i zaključava dogovor. Povlačenje saglasnosti čuva status i već datu potvrdu.
+- Nema automatskog otkazivanja zahteva ili primopredaje. Bez druge potvrde obe prijave mogu trajno ostati u U_PROCESU_PREUZIMANJA.
+- Datum zatvaranja ostaje prazan do druge potvrde. Sistem u jednoj transakciji beleži drugu potvrdu i datum zatvaranja, postavlja status ZAVRSENA i zatvara obe povezane prijave. Zapis ostaje sačuvan.
+
+### Dozvoljeni statusi
+
+- U_DOGOVORU
+- DOGOVORENA
+- CEKA_POTVRDU
+- ZAVRSENA
+
+Oznake za prikaz korisnicima definisane su u [poslovnim pravilima](poslovna-pravila.md#9-statusi-poslovnih-procesa).

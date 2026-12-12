@@ -23,7 +23,7 @@ Korisnik ima mogućnost da:
 - Prijavi izgubljeni predmet.
 - Prijavi pronađeni predmet.
 - Pregleda i pretražuje predmete.
-- Pregleda i uređuje sopstvene prijave.
+- Pregleda sopstvene prijave. Menja ili briše samo svoje aktivne prijave bez podudarnosti i drugih zavisnih zapisa.
 - Pregleda podudarnosti svojih prijava.
 - Podnosi zahteve za preuzimanje predmeta.
 - Dostavlja dokaze o vlasništvu.
@@ -72,33 +72,39 @@ Sistem proverava ispravnost unetih podataka i evidentira prijavu u bazi podataka
 
 Korisnici mogu da pregledaju i pretražuju evidentirane predmete, kao i da upravljaju sopstvenim prijavama u skladu sa poslovnim pravilima.
 
-Administrator pregleda prijave i utvrđuje potencijalne podudarnosti između izgubljenih i pronađenih predmeta.
+Administrator pregleda prijave i utvrđuje potencijalne podudarnosti između prijave gubitka i prijave pronalaska različitih korisnika.
 
 Utvrđena podudarnost evidentira se u bazi podataka i prikazuje odgovarajućim korisnicima.
 
 ### 4.2. Proces preuzimanja predmeta
 
-Nakon utvrđivanja podudarnosti, korisnik koji je prijavio gubitak može podneti zahtev za preuzimanje pronađenog predmeta.
+Već prva podudarnost trajno sprečava izmenu i brisanje obe prijave. Ako se ispostavi da su predmeti različiti, administrator može odbiti potencijalnu podudarnost po rešavanju aktivnih zahteva. Odbijena podudarnost ne dopušta nove zahteve.
 
-Korisnik uz zahtev dostavlja dokaze o vlasništvu, odnosno informacije kojima može potvrditi da predmet pripada njemu.
+Korisnik koji je prijavio gubitak može podneti zahtev za potencijalnu podudarnost dve aktivne prijave ako za nju nema aktivnog ili odobrenog zahteva. Odbijanje zahteva samo po sebi ne odbija podudarnost. Za ponovni zahtev važe isti uslovi uz novo obrazloženje i najmanje jedan novi dokaz. Raniji zahtevi, dokazi i odluke ostaju sačuvani.
+
+Korisnik uz zahtev dostavlja najmanje jedan dokaz o vlasništvu. Dodatne dokaze može dostaviti tokom obrade zahteva ili spora.
 
 Administrator pregleda zahtev i dostavljene dokaze.
 
-Ukoliko postoji nejasnoća u vezi sa vlasništvom ili više konkurentskih zahteva za isti predmet, administrator može pokrenuti spor.
+Za svaki sporni zahtev administrator pokreće poseban spor. Po zahtevu može biti otvoren najviše jedan spor. Nakon obrazloženog rešenja zahtev se vraća u obradu.
 
-Administrator proverava raspoložive dokaze, rešava spor i donosi odluku o odobravanju ili odbijanju zahteva.
+Administrator zajedno pregleda zahteve koji dele prijavu pronalaska ili prijavu gubitka i pojedinačno obrazlaže odluke. Nerešeni relevantni sporovi sprečavaju odobrenje. Za svaku prijavu gubitka i svaku prijavu pronalaska dozvoljen je najviše jedan odobren zahtev.
+
+Pre odobrenja administrator rešava relevantne sporove i pojedinačno odbija ostale aktivne konkurentske zahteve. Može odbiti sve ako niko ne dokaže vlasništvo. Odobrenjem zahteva podudarnost postaje potvrđena, a obe prijave prelaze iz statusa „Aktivna“ u status „U procesu preuzimanja“. Sistem zatim odbija sve ostale potencijalne podudarnosti koje uključuju bilo koju od te dve prijave.
 
 Nakon odobravanja zahteva, korisnik koji je izgubio predmet i korisnik koji ga je pronašao pojedinačno daju saglasnost za razmenu kontakt podataka.
 
-Kontakt podaci postaju dostupni drugoj strani tek nakon obostrane saglasnosti.
+Tek nakon obostrane saglasnosti učesnici vide međusobne kontakte i sistem kreira zapis primopredaje. Mesto i termin mogu biti prazni do unosa dogovora. Obe potvrde su početno FALSE.
+
+Ako neko povuče saglasnost pre završetka, aplikacija skriva kontakte i blokira dalje aktivnosti primopredaje do ponovne obostrane saglasnosti. Dogovor ostaje sačuvan. Aplikacija ne može povući podatke koje je korisnik već video.
 
 Korisnici samostalno dogovaraju mesto i termin primopredaje predmeta.
 
-Dogovoreni podaci o primopredaji evidentiraju se u aplikaciji.
+Kada jedan od učesnika evidentira mesto i termin, primopredaja prelazi iz statusa „U dogovoru“ u „Dogovorena“. Oboje mogu menjati dogovor do prve potvrde, čak i ako je termin prošao.
 
-Nakon izvršene primopredaje, oba korisnika potvrđuju da je predmet uspešno predat i preuzet.
+Svaki učesnik potvrđuje izvršenu primopredaju za sebe, najranije u evidentiranom terminu. Prva potvrda zaključava dogovor i postavlja status „Čeka potvrdu“. Povlačenje saglasnosti čuva prvu potvrdu i status do nastavka procesa.
 
-Nakon potvrde obe strane, sistem evidentira završetak primopredaje i zatvara odgovarajuće prijave.
+Nakon druge potvrde sistem beleži datum zatvaranja, postavlja status „Završena“ i zatvara obe prijave. Nema automatskog otkazivanja zahteva ili primopredaje. Ako učesnik odustane nakon odobrenja, obe prijave mogu trajno ostati u procesu preuzimanja i blokirati drugo odobrenje.
 
 ## 5. Korisnički interfejs
 
@@ -188,6 +194,8 @@ Saglasnost se evidentira zasebno za svakog učesnika u procesu preuzimanja predm
 
 Čuva podatke o dogovorenom mestu i terminu predaje, potvrdama vlasnika i pronalazača, statusu primopredaje i datumu zatvaranja.
 
+Atribut korisnik_id preuzima se iz odobrenog zahteva i označava administratora koji je obrađivao predmet. Administrator prati status, a učesnici organizuju i potvrđuju primopredaju.
+
 ## 7. Tehnologije
 
 Za razvoj aplikacije planirano je korišćenje sledećih tehnologija:
@@ -204,7 +212,7 @@ Za razvoj aplikacije planirano je korišćenje sledećih tehnologija:
 
 ## 8. Podela rada
 
-### Prvi član projektnog tima
+### Matija Radanović
 
 Zadužen je za proces prijave predmeta:
 
@@ -214,7 +222,7 @@ Zadužen je za proces prijave predmeta:
 - Izmenu i dozvoljeno brisanje prijava.
 - Evidentiranje podudarnosti.
 
-### Drugi član projektnog tima
+### Tara Radosavljević
 
 Zadužen je za proces preuzimanja predmeta:
 
