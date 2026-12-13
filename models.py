@@ -1,0 +1,158 @@
+from datetime import datetime
+
+from flask_sqlalchemy import SQLAlchemy
+
+db = SQLAlchemy()
+
+OPCIJE = {
+    "mysql_engine": "InnoDB",
+    "mysql_charset": "utf8mb4",
+    "mysql_collate": "utf8mb4_unicode_ci",
+}
+
+
+def dozvoljeno(kolona, vrednosti):
+    # BINARY razlikuje velika i mala slova i završne razmake uprkos kolaciji baze.
+    lista = ", ".join(f"'{vrednost}'" for vrednost in vrednosti)
+    return db.CheckConstraint(f"BINARY {kolona} IN ({lista})", name=f"ck_{kolona}")
+
+
+class Korisnik(db.Model):
+    __tablename__ = "KORISNIK"
+    __table_args__ = (dozvoljeno("uloga", ["KORISNIK", "ADMINISTRATOR"]), OPCIJE)
+
+    korisnik_id = db.Column(db.Integer, primary_key=True)
+    ime = db.Column(db.String(50), nullable=False)
+    prezime = db.Column(db.String(50), nullable=False)
+    email = db.Column(db.String(150), nullable=False, unique=True)
+    telefon = db.Column(db.String(30), nullable=False)
+    lozinka_hash = db.Column(db.String(255), nullable=False)
+    uloga = db.Column(db.String(20), nullable=False, server_default="KORISNIK")
+
+
+class Prijava(db.Model):
+    __tablename__ = "PRIJAVA"
+    __table_args__ = (
+        dozvoljeno("tip_prijave", ["GUBITAK", "PRONALAZAK"]),
+        dozvoljeno("status_prijave", ["AKTIVNA", "U_PROCESU_PREUZIMANJA", "ZATVORENA"]),
+        OPCIJE,
+    )
+
+    prijava_id = db.Column(db.Integer, primary_key=True)
+    korisnik_id = db.Column(db.Integer, db.ForeignKey("KORISNIK.korisnik_id"), nullable=False)
+    tip_prijave = db.Column(db.String(20), nullable=False)
+    vrsta_predmeta = db.Column(db.String(100), nullable=False)
+    naziv_predmeta = db.Column(db.String(150), nullable=False)
+    opis_predmeta = db.Column(db.Text, nullable=False)
+    mesto_dogadjaja = db.Column(db.String(200), nullable=False)
+    datum_dogadjaja = db.Column(db.Date, nullable=False)
+    datum_prijave = db.Column(db.DateTime, nullable=False, default=datetime.now)
+    status_prijave = db.Column(db.String(30), nullable=False, server_default="AKTIVNA")
+
+    korisnik = db.relationship("Korisnik")
+
+
+class Podudarnost(db.Model):
+    __tablename__ = "PODUDARNOST"
+    __table_args__ = (
+        db.UniqueConstraint("izgubljena_prijava_id", "pronadjena_prijava_id", name="uq_par"),
+        dozvoljeno("status_podudarnosti", ["POTENCIJALNA", "POTVRDJENA", "ODBIJENA"]),
+        OPCIJE,
+    )
+
+    podudarnost_id = db.Column(db.Integer, primary_key=True)
+    izgubljena_prijava_id = db.Column(db.Integer, db.ForeignKey("PRIJAVA.prijava_id"), nullable=False)
+    pronadjena_prijava_id = db.Column(db.Integer, db.ForeignKey("PRIJAVA.prijava_id"), nullable=False)
+    korisnik_id = db.Column(db.Integer, db.ForeignKey("KORISNIK.korisnik_id"), nullable=False)
+    status_podudarnosti = db.Column(db.String(30), nullable=False, server_default="POTENCIJALNA")
+
+    izgubljena_prijava = db.relationship("Prijava", foreign_keys=[izgubljena_prijava_id])
+    pronadjena_prijava = db.relationship("Prijava", foreign_keys=[pronadjena_prijava_id])
+    administrator = db.relationship("Korisnik")
+
+
+class Zahtev(db.Model):
+    __tablename__ = "ZAHTEV"
+    __table_args__ = (
+        dozvoljeno("status_zahteva", ["NA_CEKANJU", "U_OBRADI", "U_SPORU", "ODOBREN", "ODBIJEN"]),
+        OPCIJE,
+    )
+
+    zahtev_id = db.Column(db.Integer, primary_key=True)
+    podudarnost_id = db.Column(db.Integer, db.ForeignKey("PODUDARNOST.podudarnost_id"), nullable=False)
+    # Administrator se dodeljuje tek pri preuzimanju zahteva na obradu.
+    korisnik_id = db.Column(db.Integer, db.ForeignKey("KORISNIK.korisnik_id"))
+    datum_zahteva = db.Column(db.DateTime, nullable=False, default=datetime.now)
+    opis_zahteva = db.Column(db.Text, nullable=False)
+    status_zahteva = db.Column(db.String(30), nullable=False, server_default="NA_CEKANJU")
+    datum_odluke = db.Column(db.DateTime)
+    opis_odluke = db.Column(db.Text)
+
+    podudarnost = db.relationship("Podudarnost")
+    administrator = db.relationship("Korisnik")
+
+
+class Dokaz(db.Model):
+    __tablename__ = "DOKAZ"
+    __table_args__ = OPCIJE
+
+    dokaz_id = db.Column(db.Integer, primary_key=True)
+    zahtev_id = db.Column(db.Integer, db.ForeignKey("ZAHTEV.zahtev_id"), nullable=False)
+    vrsta_dokaza = db.Column(db.String(100), nullable=False)
+    opis_dokaza = db.Column(db.Text, nullable=False)
+
+    zahtev = db.relationship("Zahtev")
+
+
+class Spor(db.Model):
+    __tablename__ = "SPOR"
+    __table_args__ = (dozvoljeno("status_spora", ["OTVOREN", "RESEN"]), OPCIJE)
+
+    spor_id = db.Column(db.Integer, primary_key=True)
+    zahtev_id = db.Column(db.Integer, db.ForeignKey("ZAHTEV.zahtev_id"), nullable=False)
+    korisnik_id = db.Column(db.Integer, db.ForeignKey("KORISNIK.korisnik_id"), nullable=False)
+    razlog_spora = db.Column(db.Text, nullable=False)
+    status_spora = db.Column(db.String(20), nullable=False, server_default="OTVOREN")
+    resenje_spora = db.Column(db.Text)
+
+    zahtev = db.relationship("Zahtev")
+    administrator = db.relationship("Korisnik")
+
+
+class Saglasnost(db.Model):
+    __tablename__ = "SAGLASNOST"
+    __table_args__ = (
+        db.CheckConstraint("saglasnost_za_kontakt IN (0, 1)", name="ck_saglasnost"),
+        OPCIJE,
+    )
+
+    zahtev_id = db.Column(db.Integer, db.ForeignKey("ZAHTEV.zahtev_id"), primary_key=True)
+    korisnik_id = db.Column(db.Integer, db.ForeignKey("KORISNIK.korisnik_id"), primary_key=True)
+    saglasnost_za_kontakt = db.Column(db.Boolean, nullable=False)
+    datum_saglasnosti = db.Column(db.DateTime, nullable=False, default=datetime.now, onupdate=datetime.now)
+
+    zahtev = db.relationship("Zahtev")
+    korisnik = db.relationship("Korisnik")
+
+
+class Primopredaja(db.Model):
+    __tablename__ = "PRIMOPREDAJA"
+    __table_args__ = (
+        db.CheckConstraint("potvrda_vlasnika IN (0, 1)", name="ck_vlasnik"),
+        db.CheckConstraint("potvrda_pronalazaca IN (0, 1)", name="ck_pronalazac"),
+        dozvoljeno("status_primopredaje", ["U_DOGOVORU", "DOGOVORENA", "CEKA_POTVRDU", "ZAVRSENA"]),
+        OPCIJE,
+    )
+
+    primopredaja_id = db.Column(db.Integer, primary_key=True)
+    zahtev_id = db.Column(db.Integer, db.ForeignKey("ZAHTEV.zahtev_id"), nullable=False, unique=True)
+    korisnik_id = db.Column(db.Integer, db.ForeignKey("KORISNIK.korisnik_id"), nullable=False)
+    mesto_predaje = db.Column(db.String(200))
+    termin_predaje = db.Column(db.DateTime)
+    potvrda_vlasnika = db.Column(db.Boolean, nullable=False, server_default="0")
+    potvrda_pronalazaca = db.Column(db.Boolean, nullable=False, server_default="0")
+    status_primopredaje = db.Column(db.String(30), nullable=False, server_default="U_DOGOVORU")
+    datum_zatvaranja = db.Column(db.DateTime)
+
+    zahtev = db.relationship("Zahtev")
+    administrator = db.relationship("Korisnik")
