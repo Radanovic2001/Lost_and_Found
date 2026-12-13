@@ -4,18 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Lost &amp; Found{% endblock %}</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%232563eb'/%3E%3Cpath d='M20 33C16 29 10 23 10 17a10 10 0 0 1 20 0c0 6-6 12-10 16' fill='white'/%3E%3Ccircle cx='20' cy='17' r='4.5' fill='%232563eb'/%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/logo.svg') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
     <header>
         <div class="okvir traka">
             <a class="logo" href="{{ url_for('main.pocetna') }}">
-                <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true">
-                    <rect width="40" height="40" rx="12" fill="#2563eb"/>
-                    <path d="M20 33C16 29 10 23 10 17a10 10 0 0 1 20 0c0 6-6 12-10 16" fill="white"/>
-                    <circle cx="20" cy="17" r="4.5" fill="#2563eb"/>
-                </svg>
+                <img src="{{ url_for('static', filename='images/logo.svg') }}" width="38" height="38" alt="">
                 Lost &amp; Found
             </a>
             <nav aria-label="Glavna navigacija">

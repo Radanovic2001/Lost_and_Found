@@ -23,9 +23,9 @@ a:focus-visible { outline: 3px solid #b45309; outline-offset: 5px; }
     gap: 4%;
 }
 .ilustracija { width: 100%; }
-h1, h2, h3 { margin: 0; line-height: 1.1; letter-spacing: -.04em; }
+h1, h2, #koraci h3 { margin: 0; line-height: 1.1; letter-spacing: -.04em; }
 h1 { font-size: clamp(2.7rem, 6.3vw, 5rem); }
-p, li { color: #475569; }
+p, #koraci li { color: #475569; }
 .uvod p { font-size: 1.13rem; margin: 22px 0 28px; max-width: 46ch; }
 .dugme {
     display: inline-flex;
@@ -43,7 +43,7 @@ p, li { color: #475569; }
 #koraci { border-top: 1px solid #dae3ef; padding: 36px 0 48px; }
 h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); }
 #koraci p { margin: 10px 0 24px; }
-ol {
+#koraci ol {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 20px;
@@ -51,14 +51,14 @@ ol {
     margin: 0;
     padding: 0;
 }
-li {
+#koraci li {
     background: white;
     border: 1px solid #e1e8f3;
     border-radius: 20px;
     padding: 26px;
     box-shadow: 0 6px 20px #1e3a5f08;
 }
-li::before {
+#koraci li::before {
     content: counter(list-item, decimal-leading-zero);
     display: inline-block;
     padding: 8px 13px;
@@ -67,9 +67,9 @@ li::before {
     background: #eaf1ff;
     color: #1d4ed8;
 }
-li:nth-child(2)::before { background: #fff3d9; color: #a04b07; }
-li:nth-child(3)::before { background: #dcfce7; color: #15803d; }
-h3 { color: #1e293b; margin: 18px 0 10px; font-size: 1.28rem; }
+#koraci li:nth-child(2)::before { background: #fff3d9; color: #a04b07; }
+#koraci li:nth-child(3)::before { background: #dcfce7; color: #15803d; }
+#koraci h3 { color: #1e293b; margin: 18px 0 10px; font-size: 1.28rem; }
 footer { border-top: 1px solid #dae3ef; padding: 22px 0; color: #475569; font-size: .9rem; }
 .greska { padding: 12vh 0; text-align: center; }
 .greska strong { font-size: 2rem; }
@@ -78,7 +78,7 @@ footer { border-top: 1px solid #dae3ef; padding: 22px 0; color: #475569; font-si
 @media (max-width: 760px) {
     .traka { flex-wrap: wrap; gap: 14px; }
     nav { gap: 16px; font-size: .92rem; }
-    .uvod, ol { grid-template-columns: 1fr; gap: 16px; }
+    .uvod, #koraci ol { grid-template-columns: 1fr; gap: 16px; }
     .uvod { padding: 34px 0 20px; }
     .ilustracija { max-width: 340px; margin: auto; }
     h1 { font-size: clamp(2rem, 11vw, 4rem); }
