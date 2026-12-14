@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Kreirajte nalog · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="pristup">
+    <div class="prica">
+        <span class="oznaka">Lost &amp; Found</span>
+        <h1>Svaki predmet<br>ima svoju <span>priču.</span></h1>
+        <p>Kada se izgubljeno i pronađeno povežu, vaši kontakt podaci ostaju skriveni dok obe strane ne daju saglasnost.</p>
+        <img src="{{ url_for('static', filename='images/ilustracija.svg') }}" alt="">
+    </div>
+    <form class="obrazac" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <h2>Kreirajte nalog</h2>
+        <p>Sva polja su obavezna.</p>
+        <div class="par">
+        {% for polje, naziv, tip, unos, duzina in [
+            ('ime', 'Ime', 'text', 'given-name', 50),
+            ('prezime', 'Prezime', 'text', 'family-name', 50),
+            ('email', 'Email adresa', 'email', 'email', 150),
+            ('telefon', 'Broj telefona', 'tel', 'tel', 30),
+            ('lozinka', 'Lozinka', 'password', 'new-password', 30),
+            ('potvrda', 'Potvrdite lozinku', 'password', 'new-password', 30)] %}
+            <label class="polje">{{ naziv }}
+                <input name="{{ polje }}" type="{{ tip }}" autocomplete="{{ unos }}" required
+                       maxlength="{{ duzina }}" {% if tip == 'password' %}minlength="10"{% else %}value="{{ podaci.get(polje, '') }}"{% endif %}
+                       {% if polje in greske %}aria-invalid="true" aria-describedby="{{ polje }}-greska"{% endif %}>
+                {% if polje in greske %}
+                    <small class="greska-polja" id="{{ polje }}-greska">{{ greske[polje] }}</small>
+                {% elif polje == "telefon" %}
+                    <small>8–15 cifara, sa pozivnim brojem ili bez njega.</small>
+                {% elif polje == "lozinka" %}
+                    <small>Od 10 do 30 znakova.</small>
+                {% endif %}
+            </label>
+        {% endfor %}
+        </div>
+        <button class="dugme">Kreirajte nalog <span aria-hidden="true">→</span></button>
+        <p>Već imate nalog? <a href="{{ url_for('autentifikacija.prijavljivanje') }}">Prijavite se</a></p>
+    </form>
+</section>
+{% endblock %}

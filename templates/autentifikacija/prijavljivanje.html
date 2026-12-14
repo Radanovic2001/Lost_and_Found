@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Dobro došli · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="pristup">
+    <div class="prica">
+        <span class="oznaka">Lost &amp; Found</span>
+        <h1>Lepo je videti<br>vas <span>ponovo.</span></h1>
+        <p>Prijavite se da biste pristupili svojoj kontrolnoj tabli.</p>
+        <img src="{{ url_for('static', filename='images/ilustracija.svg') }}" alt="">
+    </div>
+    <form class="obrazac" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <h2>Dobro došli</h2>
+        <p>Unesite podatke za prijavljivanje.</p>
+        {% if greska %}<p class="greska-polja" role="alert">{{ greska }}</p>{% endif %}
+        <label class="polje">Email adresa
+            <input type="email" name="email" value="{{ email }}" autocomplete="username" maxlength="150" required>
+        </label>
+        <label class="polje">Lozinka
+            <input type="password" name="lozinka" autocomplete="current-password" minlength="10" maxlength="30" required>
+            <small>Od 10 do 30 znakova.</small>
+        </label>
+        <button class="dugme">Prijavite se <span aria-hidden="true">→</span></button>
+        <p>Nemate nalog? <a href="{{ url_for('autentifikacija.registracija') }}">Registrujte se</a></p>
+    </form>
+</section>
+{% endblock %}

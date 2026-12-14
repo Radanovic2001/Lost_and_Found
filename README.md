@@ -187,7 +187,7 @@ Kada odgovarajući moduli budu dostupni, pripremiti sledeći probni scenario.
 
 ## Status projekta
 
-Faza 1 obuhvata početnu stranicu, obradu grešaka i CSRF zaštitu. U Fazi 2 dodati su modeli, konfiguracija, komanda init-db i testovi. Nalozi i poslovni procesi pripadaju narednim fazama.
+Faza 1 obuhvata početnu stranicu, obradu grešaka i CSRF zaštitu. U Fazi 2 dodati su modeli, konfiguracija, komanda init-db i testovi. Faza 3 obuhvata naloge, sesiju, autorizaciju i kontrolne table. [Pokretanje Faze 3 i vodič za odbranu](#faza-3--pokretanje-i-odbrana) objašnjavaju prijavljivanje i lokalno kreiranje administratora.
 
 ### Provera Faze 2 na izolovanim instancama XAMPP MariaDB 10.4.32
 
@@ -252,7 +252,144 @@ U primeru se dve prijave ranca povezuju preko podudarnosti. `add` prijavljuje ob
 
 Test trajnosti koristi `commit`, novu sesiju i proveru identiteta pre brisanja svojih redova. U testu duplog email-a `rollback` poništava i prvi još nepotvrđeni upis. Zatim se proverava da sesija prihvata ispravan unos. `begin_nested` čuva tačku povratka za svaku očekivanu grešku u složenom scenariju. Direktni UPDATE upiti sa vezanim parametrima proveravaju da sam server odbija nedozvoljene vrednosti. Kod 4025 označava prekršen CHECK, 1062 duplikat, 1048 nedozvoljeni NULL, a 1406 predugačak unos. `remove` na kraju testa zatvara sesiju i poništava nepotvrđene izmene.
 
+## Faza 3 – pokretanje i odbrana
+
+### Brzi početak u CMD-u
+
+Uključite MySQL u XAMPP-u. U korenu projekta koristite postojeće virtuelno okruženje i namenski MariaDB nalog sa pravima samo za odgovarajuću bazu. Priprema praznih baza opisana je u Fazi 2. Za redovan rad nemojte koristiti root. Podaci za pristup MariaDB i nalozi u tabeli KORISNIK služe različitim svrhama.
+
+U novom CMD terminalu za razvoj izvršite sledeće komande.
+
+```cmd
+.venv\Scripts\activate.bat
+set "DB_HOST=127.0.0.1"
+set "DB_PORT=3306"
+set "DB_NAME=lost_and_found"
+set "DB_TEST_NAME="
+set "DB_ALLOW_EMPTY_PASSWORD="
+set "DB_USER="
+set /p "DB_USER=Namenski razvojni korisnik MariaDB: "
+python -c "import getpass,os,secrets,subprocess; os.environ['DB_PASSWORD']=getpass.getpass('Lozinka MariaDB: '); os.environ['SECRET_KEY']=secrets.token_hex(32); subprocess.run(['cmd.exe','/d'])"
+```
+
+Poslednja komanda otvara podređeni CMD. Lozinka se unosi skriveno. Ključ od 32 nasumična bajta ostaje isti tokom rada u tom terminalu. Komanda ne ispisuje tajne i ne upisuje ih u fajl. Ne prikazujte celo okruženje komandom `set`. U podređenom CMD-u pokrenite sledeće komande.
+
+```cmd
+python -m flask --app app init-db
+python -m flask --app app kreiraj-administratora
+python app.py
+```
+
+Komandu za prvog administratora izvršite jednom po razvojnoj bazi i samo iz pouzdanog lokalnog terminala. Unesite ime, prezime, email, telefon i dva puta lozinku aplikacije od 10 do 30 znakova. Koristite zasebnu lozinku za aplikaciju. Ako administrator već postoji, preskočite tu komandu. Ponovljeni poziv neće promeniti postojeći nalog. Ne pokrećite dve inicijalizacije istovremeno.
+
+Otvorite [početnu stranicu](http://127.0.0.1:5000/). Posle registracije prijavite se email adresom i lozinkom. Zaustavite server sa Ctrl+C i zatvorite podređeni CMD komandom `exit`. Sledeći novi ključ poništiće ranije potpisane sesije. Ako ključ postavljate zasebno, koristite dug nasumičan ključ samo iz lokalnog okruženja.
+
+### Testiranje u posebnom CMD terminalu
+
+Koristite isključivo namensku testnu bazu i njenog korisnika. Za test kreiranja prvog administratora potrebno je da u testnoj bazi nema ranije kreiranog administratora. Ne brišite postojeće naloge da biste dobili prolaz testa.
+
+```cmd
+.venv\Scripts\activate.bat
+set "DB_HOST=127.0.0.1"
+set "DB_PORT=3306"
+set "DB_TEST_NAME=lost_and_found_test"
+set "DB_ALLOW_EMPTY_PASSWORD="
+set "DB_USER="
+set /p "DB_USER=Namenski testni korisnik MariaDB: "
+python -c "import getpass,os,subprocess; os.environ['DB_PASSWORD']=getpass.getpass('Lozinka MariaDB: '); subprocess.run(['cmd.exe','/d'])"
+python -m unittest discover -s tests -v
+exit
+```
+
+Testovi sami pripremaju privremeni ključ. Ako `DB_TEST_NAME` nedostaje, obe grupe koje zahtevaju MariaDB prijavljuju preskakanje. Pogrešno ime baze prekida proveru. Rezultat sa preskočenim grupama nije potpuna provera. Kod 1045 zahteva proveru naloga, lozinke i dozvoljenog lokalnog domaćina.
+
+### Rute i očekivani odgovori
+
+| Metoda i putanja | Funkcija | Ishod |
+|---|---|---|
+| GET / | pocetna | Javna početna stranica sa navigacijom prema prijavljenom korisniku |
+| GET i POST /registracija | registracija | Obrazac, greške uz polja ili 303 ka prijavljivanju |
+| GET i POST /prijavljivanje | prijavljivanje | Obrazac, zajednička poruka o grešci ili 303 ka odgovarajućoj tabli |
+| POST /odjavljivanje | odjavljivanje | Čišćenje sesije i 303 ka početnoj stranici. GET vraća 405 |
+| GET /korisnik | korisnicki_panel | Samo KORISNIK |
+| GET /administrator | administratorski_panel | Samo ADMINISTRATOR |
+
+### app.py – redosled obrade
+
+1. `create_app(testiranje=False)` koristi razvojnu bazu. U testovima se prosleđuje True pre poziva `db.init_app`. Ovaj izbor određuje SQLAlchemy vezu. Naknadna promena `TESTING` ne menja već izabranu bazu. `app` je instanca Flask aplikacije. Blueprint objekti `main`, `autentifikacija` i `paneli` grupišu funkcije po zadatku. Dve nove grupe koriste postojeći objekat `db`.
+2. `app.config.update` čita `SECRET_KEY` iz okruženja i postavlja trajanje potpisanog kolačića pomoću `timedelta(minutes=60)`. `HTTPONLY` ograničava pristup kolačiću iz skripti, a `SAMESITE=Lax` ograničava slanje u zahtevima sa drugih sajtova. Za lokalni HTTP kolačić nema zahtev Secure. Pre javnog korišćenja potrebno je uvesti HTTPS i Secure. Potpis štiti integritet sadržaja. Sadržaj je čitljiv, pa u sesiju ne stavljamo kontakt, lozinku, heš ili ulogu.
+3. `before_request` poziva `ucitaj_korisnika` pre obrade rute i pre Flask-WTF provere. Tako se i za POST bez ključa na rutama autentifikacije može vratiti 503 bez pokušaja generisanja tokena. Uz ispravnu konfiguraciju `CSRFProtect` proverava skriveno polje `csrf_token` u sesiji pošiljaoca. Nedostajući, tuđi ili izmenjen token vraća 400 pre promene podataka.
+4. `zabranjen_pristup(greska)` vraća šablon 403. `usluga_nedostupna(greska)` obrađuje i eksplicitni 503 i SQLAlchemy izuzetke. Prvo uklanja korisnika iz tekućeg prikaza, pa zajedničko zaglavlje neće generisati token odjave. Za grešku SQLAlchemy radi rollback. U odgovoru nema internih poruka drajvera. Parametar `greska` prosleđuje Flask.
+5. `privatni_odgovor(odgovor)` je funkcija posle obrade zahteva. Postavlja `Cache-Control: no-store` na dinamičke odgovore i vraća isti HTTP odgovor. Statički resursi mogu da se keširaju.
+
+### routes/autentifikacija.py – validacija i upis
+
+- `ispravan_email(email)` deli adresu na `lokalni`, razdvojnik koji zanemarujemo kao `_` i `domen`. Odbija adresu preko 150 znakova, lokalni deo izvan 1–64, početnu, završnu ili dvostruku tačku. `re.fullmatch` poredi ceo tekst sa obrascem. Lokalni deo dozvoljava uobičajene ASCII znakove, a domen tačkama odvojene segmente bez crtice na krajevima i završni slovni deo. Funkcija vraća logičku vrednost. Ovo je ograničena provera formata, bez provere postojanja sandučeta.
+- `ispravan_telefon(telefon)` proverava najviše 30 znakova, opcioni početni + i grupe cifara odvojene pojedinačnim razmakom ili crticom. `re.sub` u promenljivoj `cifre` ostavlja samo cifre za proveru dužine 8–15. Pri upisu uklanjamo samo razmake i crtice, pa početni + ili nula ostaju.
+- `validiraj_registraciju(podaci, lozinka, potvrda)` vraća rečnik `greske`. Petlja za svako `polje` čita `vrednost` imena i prezimena i proverava 1–50 znakova sa slovima, razmakom, crticom ili apostrofom između delova. Zatim proverava email, telefon i obe vrednosti lozinke. Prazan rečnik znači da se unos može obraditi.
+- **Obe uloge koriste lozinku od 10 do 30 znakova, uključujući granice.** Nema obaveznih kombinacija slova, brojeva ili simbola. Vrednost samo od razmaka se odbija. `strip()` služi za proveru praznog sadržaja. Pri poređenju i heširanju svi uneseni razmaci ostaju. Potvrda se nikada ne upisuje. HTML koristi required, minlength i maxlength. Server ponavlja provere nezavisno od pregledača.
+- `pronadji_korisnika(email)` sastavlja `db.select(Korisnik).where(Korisnik.email == email)`. Parametar upita je normalizovana adresa. `db.session.scalar` vraća objekat ili None. SQLAlchemy odvojeno prosleđuje vrednost parametra. Jedinstvenost čuva baza sa svojom kolacijom.
+- `sacuvaj_nalog(podaci, lozinka, uloga)` vraća False za zauzetu adresu. U suprotnom pravi objekat `korisnik` od imenovanih polja. Uloga dolazi iz funkcije koja poziva upis. `generate_password_hash` formira heš sa nasumičnom soli i parametrima algoritma. `db.session.add` prijavljuje red za upis, a `commit` šalje INSERT, dodeljuje primarni ključ i potvrđuje transakciju. True znači uspeh.
+- Kod `IntegrityError` radi se rollback pre novog čitanja. `greska.orig.args[:1]` proverava prvi argument MariaDB drajvera čak i kada lista argumenata nema elemenata. Samo kod 1062 uz naknadno pronađenu istu adresu vraća False. Tako pokrivamo slučaj kada drugi zahtev zauzme adresu posle prve provere. Ostali izuzeci se prosleđuju obradi greške. Ponovljeni rollback bez aktivne transakcije ne menja već potvrđene redove.
+- `registracija()` prikazuje prazan obrazac za GET. Za POST čita samo četiri dozvoljena profilna polja pomoću `request.form.get`. Podrazumevani prazan tekst omogućava prijavu propuštenog polja. `podaci` zadržava vrednosti za ponovni prikaz, a `lozinka` i potvrda ostaju van tog rečnika. Server zadaje KORISNIK čak i uz podmetnute parametre. Ako je adresa zauzeta koristi poruku `ZAUZET_EMAIL`. Posle uspeha `flash` priprema jednokratnu poruku i 303 zahteva novi GET, čime osvežavanje stranice ne ponavlja registraciju.
+
+### Heširanje lozinki i greška pri pokretanju
+
+U `routes/autentifikacija.py` konstanta `METOD_HESIRANJA` ima vrednost `pbkdf2:sha256:600000`. Argument `method` izričito bira PBKDF2 sa SHA-256 i 600.000 iteracija. Isti metod koriste probni heš za nepoznatu adresu, zajednička funkcija `sacuvaj_nalog` za korisnika i administratora i probni nalozi u testovima modela. Werkzeug za svaki novi heš generiše nasumičnu so. Testovi proveravaju oznaku metoda i broj iteracija na sva tri mesta u aplikaciji.
+
+Pri učitavanju modula raniji podrazumevani scrypt mogao je da prekine pokretanje porukom `ValueError: [common libcrypto routines] malloc failure`. U lokalnom okruženju greška je ponovljena uz ograničenu memoriju probnog procesa. Sa PBKDF2 pod istim ograničenjem aplikacija se pokrenula. Za ovu izmenu nije potrebno menjati MariaDB, XAMPP ili strukturu tabela.
+
+`check_password_hash` čita metod, parametre i so iz sačuvane vrednosti. Postojeći heševi se ne menjaju automatski. Raniji scrypt nalog i dalje zahteva dovoljno memorije za proveru pomoću scrypt-a. Promena metode za nove naloge ne pretvara postojeće heševe u PBKDF2.
+
+### Identitet, sesija i provera uloga
+
+- `prijavljivanje()` na GET prikazuje prazan obrazac. POST koristi `email` očišćen od okolnih razmaka i pretvoren u mala slova. Posle provere formata i dužine lozinke traži `korisnik`. Promenljiva `hes` sadrži sačuvani heš ili `PROBNI_HES` napravljen pri učitavanju modula od slučajne vrednosti. Time se i za nepoznatu adresu obavlja provera sličnog trajanja. `check_password_hash` proverava lozinku. Uslov zahteva i stvarnog korisnika. `greska` je ista za pogrešnu lozinku i nepoznatu adresu.
+- Pri uspehu `session.clear()` uklanja stari sadržaj, `session.permanent` omogućava vremensko ograničenje, a `korisnik_id` i `aktivnost` čuvaju identifikator i vreme u sekundama. `g.korisnik` postoji samo u kontekstu tekućeg zahteva. Za sledeći obrazac generiše se token nove sesije.
+- Pre obrade rute `ucitaj_korisnika()` postavlja prazan identitet i preskače statičke fajlove. `current_app` predstavlja aktivnu aplikaciju. Ako nedostaje ključ ili SQLAlchemy, rute naloga i panela vraćaju 503, a javna početna ostaje dostupna. Odjava može da ukloni sesiju bez čitanja korisnika. Kada nema identifikatora `sifra` u sesiji, GET obrasca proverava dostupnost konekcije. Ako je od poslednje aktivnosti prošlo najmanje 3.600 sekundi, funkcija briše sesiju. Inače `db.session.get(Korisnik, sifra)` učitava nalog po primarnom ključu. Ako je nalog uklonjen, sesija se briše.
+- Posle CSRF provere i provere ovlašćenja Flask poziva `privatni_odgovor(odgovor)` kroz `after_request`. Promenljiva `uspeh` označava odgovor 2xx ili preusmeravanje 303 koje koristimo posle uspešnog POST zahteva. Za GET ili POST na poznatoj dinamičkoj ruti, uz učitanog korisnika i identifikator u sesiji, tada se u `session["aktivnost"]` upisuje tekuće vreme u sekundama. Ovo važi i za prvu uspešnu prijavu. Odjava briše identitet pa se vreme ne upisuje ponovo. `SESSION_REFRESH_EACH_REQUEST=False` sprečava automatsko produžavanje pri svakom zahtevu.
+- Primer za odbranu. Ako je poslednji uspešan zahtev bio u 10.00, dozvoljen POST u 10.59 pomera istek na 11.59. Ako su u 10.59 stigli samo pogrešan CSRF token (400), zabranjen pristup (403), nepoznata ruta (404), pogrešna metoda (405) ili zahtev za CSS, prijava ističe u 11.00. Kucanje bez slanja zahteva takođe ne obnavlja sesiju.
+- `preusmeri_na_panel()` bira rutu iz trenutne uloge za upravo prijavljenog korisnika ili korisnika koji ponovo otvori registraciju ili prijavljivanje. `url_for` gradi internu adresu. Nepoznata uloga izaziva 403.
+- `proveri_pristup(uloga)` gostu vraća preusmeravanje uz poruku, za različitu ulogu prekida obradu sa `abort(403)`, a za dozvoljen pristup nema poseban odgovor. U `routes/paneli.py` funkcije `korisnicki_panel()` i `administratorski_panel()` vraćaju dobijeni `odgovor` ako postoji. Tek po uspešnoj proveri pozivaju `render_template`. Parametri URL-a i obrasca ne određuju ovlašćenja.
+- `odjavljivanje()` posle CSRF provere briše sesiju, postavlja poruku o odjavi i šalje 303 ka javnoj početnoj stranici. Ponovni pristup privatnoj stranici zahteva prijavu.
+
+### Prvi administrator, prikaz i primer za odbranu
+
+`kreiraj_administratora()` u app.py koristi Click koji već dolazi uz Flask. Komanda prvo proverava SQLAlchemy i stvarnu konekciju funkcijom `proveri_vezu`. Očekivana baza se bira prema parametru fabrike aplikacije. `upit` bira samo identifikator reda sa ulogom ADMINISTRATOR. Postojanje takvog reda prekida unos. Petlja čita četiri polja, a `prompt` sa `hide_input=True` skriva lozinku i potvrdu. `greske` iz iste validacije se spajaju u poruku. Posle ručnog unosa rollback završava ranije čitanje. `with_for_update()` dodaje zaključavanje za ponovno čitanje u novoj transakciji pre upisa. Model dopušta više administratora, pa se ova komanda koristi serijski za prvi nalog. Zauzeta adresa nikada se ne pretvara u administratorski nalog. `ClickException` javlja neuspeh u terminalu bez prikazivanja SQL detalja.
+
+U base.html grananje prema `g.korisnik` i ulozi bira veze i POST obrazac za odjavu. `vrsta` i `poruka` dolaze iz jednokratnih poruka. Jinja2 podrazumevano štiti HTML prikaz unetog teksta. U registraciji `polje`, `naziv`, `tip`, `unos` i `duzina` određuju ime, oznaku, HTML tip, automatsko popunjavanje i maksimalnu dužinu. Greške su povezane sa poljima preko aria-describedby. Na tablama `naslov`, `stavke`, `stavka` i `loop.index` grade numerisane kartice. CSS koristi mrežu za kolone, fleksibilan raspored navigacije i medijske upite za uske ekrane. Kartice „U pripremi“ su informativne. Samo administrator ima predviđeno pokretanje sporova. On prati primopredaju, a dogovor i potvrda pripadaju korisnicima.
+
+**Primer za usmenu odbranu.** Ana registruje izmišljeni nalog. Neispravna potvrda ostavlja kontaktna polja u obrascu bez upisa i bez prikaza lozinki. Sa ispravnom potvrdom nastaje jedan red KORISNIK. Posle prijave pregledač dobija potpisanu sesiju. Zahtev za /korisnik čita Anin red i vraća 200. Direktan zahtev za /administrator vraća 403. Posle odjave ili isteka sesije zahtev za tablu vodi na prijavljivanje.
+
+### Kako čitati tests/test_autentifikacija.py
+
+`podaci(duzina)` pravi izmišljeni unos pomoću UUID adrese i slučajne lozinke. `token(klijent, putanja)` čita stvarni skriveni token iz odgovora na GET. `TestBezBaze.setUp` izoluje okruženje. `patch` privremeno menja konfiguraciju, vreme ili ponašanje funkcije i po izlasku vraća prethodno stanje. `subTest` proverava više graničnih slučajeva uz jednu metodu.
+
+`TestAutentifikacije.setUpClass` priprema samo testnu aplikaciju i proverava bazu. `setUp` daje svakom testu novi klijent i proverava da probna adresa nije zauzeta. `addCleanup` registruje `ukloni_probne` za uklanjanje samo naloga sa generisanim adresama iz liste `adrese`, posle ponovne provere baze. `posalji` dodaje token prosleđenom unosu. `registruj` i `prijavi(cilj)` proveravaju 303 i odredište. `komanda` prosleđuje probne vrednosti lokalnom Flask testnom terminalu. Aktivna CSRF zaštita ostaje uključena tokom testiranja. Prekid procesa pre čišćenja može ostaviti probne podatke.
+
+| Provera | Očekivano i dobijeno pri proveri Faze 3 |
+|---|---|
+| Običan korisnik i prvi administrator | 9 i 31 znak odbijeni, 10 i 30 prihvaćeni |
+| Upis, duplikat i kvar | Jedan nalog, odbijen duplikat, rollback i 503 za drugu grešku |
+| Prijava i ovlašćenja | Ispravna tabla, pogrešna uloga 403, gost preusmeren |
+| Istek | Aktivnost posle 3.599 s produžava sesiju, tačno 3.600 s bez aktivnosti prekida je |
+| CSRF i odjava | Tuđi, izmenjen i izostavljen token daju 400, GET odjave 405, ispravan POST 303 |
+| Bez ključa i nedostupna baza | 503 bez sekundarne greške u šablonu |
+| Obnova aktivnosti | GET 200, POST 204 i POST 303 obnavljaju vreme. CSRF greška, zabrana, nepoznata ruta, pogrešna metoda i CSS ne pomeraju istek |
+| Završna provera Faze 3 | Svih 52 testa prošlo je bez preskakanja uz potvrđenu bazu lost_and_found_test. |
+
+Klasa `TestAktivnosti` dodaje tri metode uz prethodnih 49. U testnoj aplikaciji ruta `/proba` proverava ulogu običnog korisnika i vraća 204 bez upisa u bazu. `patch` zamenjuje samo čitanje korisnika i vreme. CSRF zaštita i provera ovlašćenja ostaju aktivne. Metoda `aktivnost()` čita vreme iz sesije testnog klijenta bez dodatnog HTTP zahteva. Tako sama provera ne obnavlja prijavu.
+
+### Ograničenja lokalne verzije
+
+Projekat služi studentskoj demonstraciji na lokalnom računaru. Za javno produkciono korišćenje nedostaju ograničenje broja neuspešnih pokušaja prijave, potvrda email adrese, resetovanje lozinke, HTTPS i centralno opozivanje kopiranih sesija. Odjava uklanja trenutnu sesiju u pregledaču. Ne objavljujte ključeve, izvoze baze ni stvarne podatke. Profil i poslovni tokovi ostaju u pripremi.
+
 ## Evidencija korišćenja veštačke inteligencije
+
+U završnoj doradi Faze 3 AI asistent je premestio obnovu sesije u obradu odgovora, dodao tri testa aktivnosti i proverio broj ranijih scrypt heševa agregatnim upitom u razvojnoj bazi samo za čitanje.
+
+Pri doradi Faze 3 AI asistent je ispitao grešku alokacije memorije, ujednačio heširanje pomoću PBKDF2-SHA256 i dopunio postojeće testove za proveru oznake metoda.
+
+U Fazi 3 AI asistent je implementirao registraciju, prijavljivanje, odjavljivanje, autorizaciju, lokalnu administratorsku komandu, kontrolne table i testove. Na namenskoj testnoj bazi prošlo je 49 testova. U Chrome-u su pregledani renderovani šabloni sa probnim identitetima i ispravljen je raspored na uskim ekranima.
 
 Pri završnoj doradi Faze 2 AI asistent je izdvojio modul `baza.py`, precizirao proveru SQL režima, dopunio testove i uputstvo za XAMPP i proverio oba režima na izolovanim instancama.
 

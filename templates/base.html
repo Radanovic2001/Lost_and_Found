@@ -14,15 +14,29 @@
                 <img src="{{ url_for('static', filename='images/logo.svg') }}" width="38" height="38" alt="">
                 Lost &amp; Found
             </a>
-            <nav aria-label="Glavna navigacija">
+            <nav aria-label="Glavna navigacija"{% if not g.korisnik %} class="gost"{% endif %}>
                 <a href="{{ url_for('main.pocetna') }}">Početna</a>
+                {% if g.korisnik %}
+                    {% if g.korisnik.uloga == "ADMINISTRATOR" %}
+                        <a href="{{ url_for('paneli.administratorski_panel') }}">Administracija</a>
+                    {% else %}
+                        <a href="{{ url_for('paneli.korisnicki_panel') }}">Moja tabla</a>
+                    {% endif %}
+                    <form method="post" action="{{ url_for('autentifikacija.odjavljivanje') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="odjava">Odjavite se</button>
+                    </form>
+                {% else %}
                 <a href="{{ url_for('main.pocetna', _anchor='koraci') }}">Kako radi?</a>
+                <a href="{{ url_for('autentifikacija.prijavljivanje') }}">Prijavite se</a>
+                <a class="dugme" href="{{ url_for('autentifikacija.registracija') }}">Registrujte se</a>
+                {% endif %}
             </nav>
         </div>
     </header>
     <main class="okvir">
-        {% for poruka in get_flashed_messages() %}
-            <p role="status">{{ poruka }}</p>
+        {% for vrsta, poruka in get_flashed_messages(with_categories=true) %}
+            <p class="poruka {{ vrsta }}" role="status">{{ poruka }}</p>
         {% endfor %}
         {% block content %}{% endblock %}
     </main>

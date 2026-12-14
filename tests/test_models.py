@@ -14,6 +14,7 @@ from sqlalchemy.schema import CreateTable
 from werkzeug.security import generate_password_hash
 
 from app import create_app
+from routes.autentifikacija import METOD_HESIRANJA
 from baza import TESTNA, adresa_baze, kreiraj_tabele, proveri_vezu
 from models import (db, Korisnik, Prijava, Podudarnost, Zahtev, Dokaz, Spor,
                     Saglasnost, Primopredaja)
@@ -122,7 +123,7 @@ class TestModelaBezServera(unittest.TestCase):
 
 def korisnik(uloga="KORISNIK"):
     return Korisnik(ime="Đorđe", prezime="Čolić", email=f"{uuid4().hex}@example.org",
-                    telefon="000", lozinka_hash=generate_password_hash(uuid4().hex),
+                    telefon="000", lozinka_hash=generate_password_hash(uuid4().hex, method=METOD_HESIRANJA),
                     uloga=uloga)
 
 

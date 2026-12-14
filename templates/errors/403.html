@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}403 · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="greska">
+    <strong>403</strong>
+    <h1>Pristup nije dozvoljen</h1>
+    <p>Nemate ovlašćenje za pristup ovoj stranici.</p>
+    <a class="dugme" href="{{ url_for('main.pocetna') }}">Nazad na početnu</a>
+</section>
+{% endblock %}

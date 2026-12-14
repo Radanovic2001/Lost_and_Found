@@ -83,3 +83,85 @@ footer { border-top: 1px solid #dae3ef; padding: 22px 0; color: #475569; font-si
     .ilustracija { max-width: 340px; margin: auto; }
     h1 { font-size: clamp(2rem, 11vw, 4rem); }
 }
+
+/* Navigacija i pristup nalogu */
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; }
+button:focus-visible, input:focus-visible { outline: 3px solid #b45309; outline-offset: 3px; }
+nav { flex-wrap: wrap; }
+nav .dugme, .odjava { padding: 9px 16px; border-radius: 10px; }
+nav .dugme:hover { color: white; background: #1d4ed8; }
+.odjava, .oznaka, .poruka { background: #eaf1ff; color: #1d4ed8; }
+.odjava:hover { background: #dae3ef; }
+.saznaj, .obrazac a { color: #1d4ed8; font-weight: 650; }
+.saznaj { display: inline-block; padding: 12px 18px; }
+.saznaj:hover, .obrazac a:hover { text-decoration: underline; }
+.poruka { padding: 14px 20px; border-radius: 12px; }
+.uspeh { background: #dcfce7; color: #166534; }
+.pristup { display: grid; grid-template-columns: 1fr 1.2fr; align-items: center; gap: 7%; padding: 48px 2%; }
+.prica h1, .pozdrav h1 { font-size: clamp(2rem, 4vw, 3.4rem); margin-top: 18px; overflow-wrap: anywhere; }
+.prica p { max-width: 40ch; }
+.prica img { width: 83%; margin-top: 12px; }
+.obrazac, .kartica, .profil {
+    background: white;
+    border: 1px solid #e1e8f3;
+    border-radius: 20px;
+    box-shadow: 0 8px 24px #1e3a5f08;
+    padding: clamp(20px, 3vw, 36px);
+}
+.obrazac p { margin: 8px 0 22px; }
+.obrazac p:last-child { margin: 18px 0 0; text-align: center; }
+.par { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 0 16px; }
+.polje { display: block; margin-bottom: 14px; font-weight: 600; }
+.par .polje:nth-child(n+3) { grid-column: 1 / -1; }
+.polje input {
+    display: block;
+    width: 100%;
+    padding: 10px 12px;
+    margin: 5px 0 0;
+    border: 1px solid #94a3b8;
+    border-radius: 9px;
+    font-weight: 400;
+}
+.polje small { display: block; margin-top: 5px; font-weight: 400; color: #475569; }
+.polje input[aria-invalid] { border-color: #b91c1c; }
+.obrazac .greska-polja { color: #b91c1c; }
+.obrazac .dugme { width: 100%; justify-content: center; margin-top: 6px; }
+
+/* Kontrolne table */
+.panel { padding: 36px 0; }
+.pozdrav { display: flex; align-items: center; justify-content: space-between; padding: 24px 4%; border-radius: 20px; background: #eaf1ff; }
+.pozdrav div { min-width: 0; }
+.pozdrav p { overflow-wrap: anywhere; }
+.pozdrav img { width: 24%; }
+.oznaka, .u-pripremi { display: inline-block; padding: 5px 12px; border-radius: 20px; font-size: .85rem; font-weight: 700; }
+.pozdrav .oznaka { background: white; }
+.mreza-kartica { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; margin: 22px 0; }
+.kartica { display: flex; flex-direction: column; align-items: flex-start; padding: 24px; }
+.kartica:nth-child(2) .oznaka { background: #fff3d9; color: #92400e; }
+.kartica:nth-child(3) .oznaka { background: #dcfce7; color: #166534; }
+.kartica h2 { font-size: 1.35rem; margin-top: 18px; }
+.kartica ul { padding-left: 18px; margin: 15px 0 22px; color: #475569; }
+.kartica li { margin-bottom: 6px; }
+.kartica li::marker { color: #2563eb; }
+.u-pripremi { margin-top: auto; color: #475569; background: #f1f5f9; }
+.profil { display: flex; justify-content: space-between; padding: 16px 24px; font-weight: 600; }
+@media (max-width: 900px) {
+    .pristup { grid-template-columns: minmax(0, 1fr); max-width: 560px; margin: auto; padding: 26px 0; }
+    .prica, .pozdrav img { display: none; }
+    .mreza-kartica { grid-template-columns: 1fr; }
+    .traka { flex-wrap: wrap; gap: 14px; }
+    nav { gap: 12px; }
+    .pozdrav { padding: 22px; }
+}
+@media (max-width: 520px) {
+    .par { grid-template-columns: 1fr; }
+    nav { width: 100%; justify-content: space-between; gap: 10px; }
+    nav .dugme, .odjava { padding: 7px 10px; }
+    .saznaj { padding-left: 0; }
+    .pozdrav h1 { font-size: clamp(1.55rem, 7.5vw, 2rem); }
+}
+@media (max-width: 385px) {
+    nav.gost { display: grid; grid-template-columns: 1fr 1fr; text-align: center; }
+    nav.gost a { padding: 6px 0; }
+}

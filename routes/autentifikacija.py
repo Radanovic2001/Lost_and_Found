@@ -1,0 +1,166 @@
+"""Pristup nalogu i zajedničke provere za oba tipa korisnika."""
+
+import re
+import secrets
+import time
+
+from flask import (Blueprint, abort, current_app, flash, g, redirect,
+                   render_template, request, session, url_for)
+from sqlalchemy.exc import IntegrityError
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from models import Korisnik, db
+
+autentifikacija = Blueprint("autentifikacija", __name__)
+ZAUZET_EMAIL = "Nalog nije moguće kreirati sa ovom email adresom. Proverite podatke ili se prijavite."
+# I za nepoznatu adresu izvršavamo proveru približno istog trajanja.
+METOD_HESIRANJA = "pbkdf2:sha256:600000"
+PROBNI_HES = generate_password_hash(secrets.token_hex(32), method=METOD_HESIRANJA)
+
+
+def ispravan_email(email):
+    lokalni, _, domen = email.partition("@")
+    if len(email) > 150 or not 1 <= len(lokalni) <= 64:
+        return False
+    if lokalni.startswith(".") or lokalni.endswith(".") or ".." in lokalni:
+        return False
+    if not re.fullmatch(r"[a-z0-9.!#$%&'*+/=?^_{}|~-]+", lokalni):
+        return False
+    return bool(re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", domen))
+
+
+def ispravan_telefon(telefon):
+    if len(telefon) > 30 or not re.fullmatch(r"\+?[0-9]+(?:[ -][0-9]+)*", telefon):
+        return False
+    cifre = re.sub(r"[^0-9]", "", telefon)
+    return 8 <= len(cifre) <= 15
+
+
+def validiraj_registraciju(podaci, lozinka, potvrda):
+    greske = {}
+    for polje in ("ime", "prezime"):
+        vrednost = podaci[polje]
+        if not 1 <= len(vrednost) <= 50 or not re.fullmatch(r"[^\W\d_]+(?:[ '’-][^\W\d_]+)*", vrednost):
+            greske[polje] = "Unesite od 1 do 50 znakova. Koristite slova, razmak, crticu ili apostrof."
+    if not ispravan_email(podaci["email"]):
+        greske["email"] = "Unesite ispravnu email adresu do 150 znakova."
+    if not ispravan_telefon(podaci["telefon"]):
+        greske["telefon"] = "Unesite 8–15 cifara, po želji sa početnim +, razmacima ili crticama."
+    if not lozinka.strip() or not 10 <= len(lozinka) <= 30:
+        greske["lozinka"] = "Lozinka mora imati od 10 do 30 znakova i ne može sadržati samo razmake."
+    if not potvrda or lozinka != potvrda:
+        greske["potvrda"] = "Ponovite istu lozinku."
+    return greske
+
+
+def pronadji_korisnika(email):
+    return db.session.scalar(db.select(Korisnik).where(Korisnik.email == email))
+
+
+def sacuvaj_nalog(podaci, lozinka, uloga):
+    """Vraća False samo za zauzetu adresu. Ostale greške obrađuje pozivalac."""
+    if pronadji_korisnika(podaci["email"]) is not None:
+        return False
+    korisnik = Korisnik(ime=podaci["ime"], prezime=podaci["prezime"], email=podaci["email"],
+                        telefon=re.sub(r"[ -]", "", podaci["telefon"]),
+                        lozinka_hash=generate_password_hash(lozinka, method=METOD_HESIRANJA),
+                        uloga=uloga)
+    db.session.add(korisnik)
+    try:
+        db.session.commit()
+    except IntegrityError as greska:
+        db.session.rollback()
+        # Druga registracija je mogla da zauzme adresu između provere i upisa.
+        if greska.orig.args[:1] == (1062,) and pronadji_korisnika(podaci["email"]) is not None:
+            return False
+        raise
+    return True
+
+
+def ucitaj_korisnika():
+    g.korisnik = None
+    if request.endpoint == "static":
+        return
+    if not (current_app.secret_key or "").strip() or "sqlalchemy" not in current_app.extensions:
+        if request.blueprint in ("autentifikacija", "paneli"):
+            abort(503)
+        return
+    sifra = session.get("korisnik_id")
+    if request.endpoint == "autentifikacija.odjavljivanje":
+        return
+    if sifra is None:
+        if request.blueprint == "autentifikacija" and request.method == "GET":
+            db.session.connection()
+        return
+    sada = int(time.time())
+    if sada - session.get("aktivnost", 0) >= 3600:
+        session.clear()
+        return
+    g.korisnik = db.session.get(Korisnik, sifra)
+    if g.korisnik is None:
+        session.clear()
+
+
+def preusmeri_na_panel():
+    if g.korisnik.uloga == "ADMINISTRATOR":
+        return redirect(url_for("paneli.administratorski_panel"), code=303)
+    if g.korisnik.uloga == "KORISNIK":
+        return redirect(url_for("paneli.korisnicki_panel"), code=303)
+    abort(403)
+
+
+def proveri_pristup(uloga):
+    if g.korisnik is None:
+        flash("Prijavite se da biste pristupili ovoj stranici.", "obavestenje")
+        return redirect(url_for("autentifikacija.prijavljivanje"), code=303)
+    if g.korisnik.uloga != uloga:
+        abort(403)
+
+
+@autentifikacija.route("/registracija", methods=["GET", "POST"])
+def registracija():
+    if g.korisnik:
+        return preusmeri_na_panel()
+    podaci = {}
+    greske = {}
+    if request.method == "POST":
+        for polje in ("ime", "prezime", "email", "telefon"):
+            podaci[polje] = request.form.get(polje, "").strip()
+        podaci["email"] = podaci["email"].lower()
+        lozinka = request.form.get("lozinka", "")
+        greske = validiraj_registraciju(podaci, lozinka, request.form.get("potvrda", ""))
+        if not greske:
+            if sacuvaj_nalog(podaci, lozinka, "KORISNIK"):
+                flash("Nalog je uspešno kreiran. Sada možete da se prijavite.", "uspeh")
+                return redirect(url_for("autentifikacija.prijavljivanje"), code=303)
+            greske["email"] = ZAUZET_EMAIL
+    return render_template("autentifikacija/registracija.html", podaci=podaci, greske=greske)
+
+
+@autentifikacija.route("/prijavljivanje", methods=["GET", "POST"])
+def prijavljivanje():
+    if g.korisnik:
+        return preusmeri_na_panel()
+    email = ""
+    greska = ""
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        lozinka = request.form.get("lozinka", "")
+        if ispravan_email(email) and 10 <= len(lozinka) <= 30:
+            korisnik = pronadji_korisnika(email)
+            hes = korisnik.lozinka_hash if korisnik else PROBNI_HES
+            if check_password_hash(hes, lozinka) and korisnik:
+                session.clear()
+                session.permanent = True
+                session["korisnik_id"] = korisnik.korisnik_id
+                g.korisnik = korisnik
+                return preusmeri_na_panel()
+        greska = "Email adresa ili lozinka nisu ispravni."
+    return render_template("autentifikacija/prijavljivanje.html", email=email, greska=greska)
+
+
+@autentifikacija.post("/odjavljivanje")
+def odjavljivanje():
+    session.clear()
+    flash("Uspešno ste se odjavili.", "uspeh")
+    return redirect(url_for("main.pocetna"), code=303)

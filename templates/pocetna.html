@@ -4,7 +4,12 @@
     <div>
         <h1>Izgubljeno?<br><span>Pronađeno.</span></h1>
         <p>Izgubili ste ranac ili pronašli nečije ključeve? Lost &amp; Found povezuje vlasnike i pronalazače uz proveru vlasništva i zaštitu kontakata.</p>
-        <a class="dugme" href="#koraci">Kako funkcioniše <span aria-hidden="true">↓</span></a>
+        {% if g.korisnik %}
+            <a class="dugme" href="{{ url_for('paneli.administratorski_panel' if g.korisnik.uloga == 'ADMINISTRATOR' else 'paneli.korisnicki_panel') }}">Kontrolna tabla →</a>
+        {% else %}
+            <a class="dugme" href="{{ url_for('autentifikacija.registracija') }}">Kreirajte nalog →</a>
+        {% endif %}
+        <a class="saznaj" href="#koraci">Kako funkcioniše ↓</a>
     </div>
     <img src="{{ url_for('static', filename='images/ilustracija.svg') }}" class="ilustracija" alt="">
 </section>

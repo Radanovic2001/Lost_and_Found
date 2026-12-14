@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Moja tabla · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="panel">
+    <div class="pozdrav">
+        <div>
+            <span class="oznaka">Korisnik</span>
+            <h1>Dobro došli, {{ g.korisnik.ime }}!</h1>
+            <p>Vaša kontrolna tabla za izgubljene i pronađene predmete.</p>
+        </div>
+        <img src="{{ url_for('static', filename='images/ilustracija.svg') }}" alt="">
+    </div>
+    <div class="mreza-kartica">
+        {% for naslov, stavke in [
+            ('Prijava i pretraga', ["Prijava izgubljenog predmeta","Prijava pronađenog predmeta","Pregled i pretraga predmeta"]),
+            ('Moje aktivnosti', ["Moje prijave i podudarnosti","Podnošenje i pregled zahteva","Dokazi o vlasništvu"]),
+            ('Preuzimanje', ["Praćenje mojih sporova","Saglasnost za kontakt","Dogovor i potvrda primopredaje"])] %}
+        <article class="kartica">
+            <span class="oznaka">0{{ loop.index }}</span>
+            <h2>{{ naslov }}</h2>
+            <ul>{% for stavka in stavke %}<li>{{ stavka }}</li>{% endfor %}</ul>
+            <span class="u-pripremi">U pripremi</span>
+        </article>
+        {% endfor %}
+    </div>
+    <p class="profil">Moj profil <span class="u-pripremi">U pripremi</span></p>
+</section>
+{% endblock %}
