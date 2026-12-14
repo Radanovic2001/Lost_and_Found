@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Pretraga predmeta · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="prijave">
+    <span class="oznaka">Aktivne prijave</span>
+    <h1>Pretraži predmete</h1>
+    {% include "delovi/filteri_prijava.html" %}
+    {% if not greske %}
+    <div class="mreza-kartica">
+        {% for p in redovi %}
+        <article class="kartica">
+            <strong>Prijava #{{ p.prijava_id }}</strong>
+            <small>{{ tipovi[p.tip_prijave] }} · Aktivna</small>
+            <h2>{{ p.naziv_predmeta or "Naziv je skriven" }}</h2>
+            <p>{{ p.vrsta_predmeta }}<br>{{ p.mesto_dogadjaja or "Mesto je skriveno" }} · {{ p.datum_dogadjaja.strftime('%d.%m.%Y.') }}</p>
+        </article>
+        {% else %}
+        <p class="profil">Nema aktivnih prijava za izabrane kriterijume. Pokušajte sa manje filtera.</p>
+        {% endfor %}
+    </div>
+    {% include "delovi/paginacija.html" %}
+    {% endif %}
+</section>
+{% endblock %}

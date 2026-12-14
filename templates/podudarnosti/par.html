@@ -1,0 +1,17 @@
+<div class="par par-prijava">
+    {% for p in (a, b) %}
+    <article class="profil zapis">
+        <span class="oznaka">{{ tipovi[p.tip_prijave] }} · #{{ p.prijava_id }}</span>
+        <h2>{{ p.naziv_predmeta or "Naziv je skriven" }}</h2>
+        <dl>
+            <dt>Kategorija</dt><dd>{{ p.vrsta_predmeta }}</dd>
+            <dt>Mesto</dt><dd>{{ p.mesto_dogadjaja or "Mesto je skriveno" }}</dd>
+            <dt>Datum</dt><dd>{{ p.datum_dogadjaja.strftime('%d.%m.%Y.') }}</dd>
+            {% if admin %}<dt>Opis</dt><dd>{{ p.opis_predmeta }}</dd>{% endif %}
+        </dl>
+        {% if admin or p.prijava_id in moje %}
+        <a class="saznaj" href="{{ url_for('prijave.detalji_prijave', prijava_id=p.prijava_id) }}">{{ "Detalji" if admin else "Moja prijava" }} →</a>
+        {% endif %}
+    </article>
+    {% endfor %}
+</div>

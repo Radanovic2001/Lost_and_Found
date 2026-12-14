@@ -1,0 +1,16 @@
+{% if stranice %}
+<div class="stranice">
+    <span>Ukupno rezultata · {{ stranice.total }}</span>
+    {% if stranice.pages > 1 %}
+    {% set parametri = dict(filteri, **request.view_args) %}
+    <nav aria-label="Stranice rezultata" class="brojevi">
+        {% if stranice.has_prev %}<a href="{{ url_for(request.endpoint, strana=stranice.prev_num, **parametri) }}">← Prethodna</a>{% endif %}
+        {% for n in stranice.iter_pages() %}
+            {% if not n %}…{% elif n == stranice.page %}<strong class="oznaka" aria-current="page">{{ n }}</strong>
+            {% else %}<a href="{{ url_for(request.endpoint, strana=n, **parametri) }}">{{ n }}</a>{% endif %}
+        {% endfor %}
+        {% if stranice.has_next %}<a href="{{ url_for(request.endpoint, strana=stranice.next_num, **parametri) }}">Sledeća →</a>{% endif %}
+    </nav>
+    {% endif %}
+</div>
+{% endif %}

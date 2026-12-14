@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Poređenje prijava · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="prijave">
+    <span class="oznaka">Administracija</span>
+    <h1>Uporedite prijave</h1>
+    {% if a.datum_dogadjaja > b.datum_dogadjaja %}
+    <p class="poruka">Proverite datume. Datum pronalaska je raniji od datuma gubitka.</p>
+    {% endif %}
+    {% set admin = true %}
+    {% include "podudarnosti/par.html" %}
+    <p>Evidentiranje trajno sprečava izmenu i brisanje obe prijave, čak i ako kasnije odbijete podudarnost.</p>
+    <form method="post" class="radnje" action="{{ url_for('podudarnosti.evidentiraj_podudarnost') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="prva" value="{{ a.prijava_id }}">
+        <input type="hidden" name="druga" value="{{ b.prijava_id }}">
+        <input type="hidden" name="potpis" value="{{ potpis }}">
+        <button class="dugme">Evidentiraj podudarnost</button>
+        <a href="{{ url_for('podudarnosti.kandidati', prijava_id=request.args.prva) }}">Odustani</a>
+    </form>
+</section>
+{% endblock %}

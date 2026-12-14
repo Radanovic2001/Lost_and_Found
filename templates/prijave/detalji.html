@@ -18,7 +18,9 @@
             <dt>Podnosilac</dt><dd>{{ p.korisnik.ime }} {{ p.korisnik.prezime }}</dd>
             {% endif %}
         </dl>
-        {% if dozvoljeno %}
+        {% if admin and p.status_prijave == "AKTIVNA" %}
+        <a class="dugme" href="{{ url_for('podudarnosti.kandidati', prijava_id=p.prijava_id) }}">Pronađi kandidate</a>
+        {% elif dozvoljeno %}
         <div class="radnje">
             <a class="dugme" href="{{ url_for('prijave.izmeni_prijavu', prijava_id=p.prijava_id) }}">Izmeni prijavu</a>
             <a class="opasno" href="{{ url_for('prijave.obrisi_prijavu', prijava_id=p.prijava_id) }}">Obriši prijavu</a>

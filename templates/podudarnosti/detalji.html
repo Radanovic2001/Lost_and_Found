@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% set v = veze[0] %}
+{% block title %}Podudarnost #{{ v.podudarnost_id }} · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="prijave">
+    <a class="saznaj" href="{{ url_for('podudarnosti.sve_podudarnosti' if admin else 'podudarnosti.moje_podudarnosti') }}">← Podudarnosti</a>
+    <h1>Podudarnost #{{ v.podudarnost_id }}</h1>
+    <span class="stanje {{ v.status_podudarnosti|lower }}">{{ oznake[v.status_podudarnosti] }}</span>
+    {% set a = v.izgubljena_prijava if admin else javne[v.izgubljena_prijava_id] %}
+    {% set b = v.pronadjena_prijava if admin else javne[v.pronadjena_prijava_id] %}
+    {% include "podudarnosti/par.html" %}
+    {% if v.status_podudarnosti == "POTENCIJALNA" %}
+    <p>Potencijalna podudarnost još ne potvrđuje vlasništvo.</p>
+    {% if admin %}
+    <div class="radnje"><a class="opasno" href="{{ url_for('podudarnosti.odbij_podudarnost', broj=v.podudarnost_id) }}">Odbij podudarnost</a></div>
+    {% endif %}
+    {% endif %}
+</section>
+{% endblock %}

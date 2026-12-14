@@ -204,3 +204,41 @@ nav .dugme:hover { color: white; background: #1d4ed8; }
     .zapis dd { padding-top: 4px; border: none; }
     nav:not(.gost) { display: grid; grid-template-columns: 1fr 1fr; text-align: center; }
 }
+
+/* Pretraga i podudarnosti */
+header .traka { flex-wrap: wrap; gap: 14px; }
+.obrazac.pretraga { margin: 22px 0; padding: clamp(16px, 2vw, 26px); }
+.filteri { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 16px; }
+.filteri input, .filteri select { min-width: 0; height: 46px; }
+.pretraga .radnje { margin-top: 4px; }
+.pretraga .dugme { width: auto; margin: 0; }
+.stranice, .brojevi { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.stranice { justify-content: space-between; margin-top: 24px; color: #475569; }
+.stranice nav.brojevi { display: flex; width: auto; justify-content: flex-start; }
+.brojevi a { padding: 6px; color: #1d4ed8; }
+.brojevi a:hover { text-decoration: underline; }
+.par-prijava { margin: 22px 0; gap: 18px; }
+.par-prijava .profil { grid-column: auto; min-width: 0; padding: 24px; }
+.par-prijava h2 { margin-top: 16px; }
+.par-prijava .zapis:last-child .oznaka { color: #166534; background: #dcfce7; }
+.par-prijava .saznaj { padding: 0; }
+.stanje { display: inline-block; border-radius: 18px; font-size: .88rem; font-weight: 650; padding: 5px 12px; }
+.potencijalna { color: #1d4ed8; background: #eaf1ff; }
+.potvrdjena { color: #166534; background: #dcfce7; }
+.odbijena { color: #991b1b; background: #fee2e2; }
+.veza { gap: 16px; }
+.veza .stanje { margin-top: 8px; }
+.spisak-veza { display: grid; gap: 14px; }
+@media (min-width: 901px) {
+    .spisak-veza .veza { display: grid; grid-template-columns: 1fr 1.3fr 1.3fr auto; align-items: center; }
+    .spisak-veza .veza .radnje { border: none; margin: 0; padding: 0; }
+}
+@media (max-width: 970px) {
+    .filteri { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .par-prijava { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+    .filteri { grid-template-columns: minmax(0, 1fr); }
+    .par-prijava .profil { padding: 18px; }
+    .pozdrav > div { min-width: 0; }
+}

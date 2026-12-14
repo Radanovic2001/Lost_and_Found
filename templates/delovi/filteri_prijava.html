@@ -1,0 +1,43 @@
+<form class="obrazac pretraga" method="get">
+    {% for greska in greske %}<p class="greska-polja" role="alert">{{ greska }}</p>{% endfor %}
+    <div class="filteri">
+        <label class="polje">Broj prijave
+            <input name="broj" placeholder="Npr. #42" value="{{ filteri.broj }}">
+        </label>
+        <label class="polje">Naziv predmeta
+            <input name="naziv" maxlength="150" value="{{ filteri.naziv }}" placeholder="Ceo naziv ili deo">
+        </label>
+        {% if "tip" in filteri %}
+        <label class="polje">Tip prijave
+            <select name="tip"><option value="">Oba tipa</option>
+                {% for kod, naziv in tipovi.items() %}
+                <option value="{{ kod }}"{% if kod == filteri.tip %} selected{% endif %}>{{ naziv }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        {% endif %}
+        <label class="polje">Kategorija
+            <select name="kategorija"><option value="">Sve kategorije</option>
+                {% for k in kategorije %}<option{% if k == filteri.kategorija %} selected{% endif %}>{{ k }}</option>{% endfor %}
+            </select>
+        </label>
+        <label class="polje">Mesto događaja
+            <input name="mesto" maxlength="200" value="{{ filteri.mesto }}">
+        </label>
+        <label class="polje">Datum od<input type="date" name="od" value="{{ filteri.od }}"></label>
+        <label class="polje">Datum do<input type="date" name="do" value="{{ filteri.do }}"></label>
+        {% if "status" in filteri %}
+        <label class="polje">Status
+            <select name="status"><option value="">Svi statusi</option>
+                {% for kod, naziv in statusi.items() %}
+                <option value="{{ kod }}"{% if kod == filteri.status %} selected{% endif %}>{{ naziv }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        {% endif %}
+    </div>
+    <div class="radnje">
+        <button class="dugme">Pretraži</button>
+        <a href="{{ request.path }}">Poništi filtere</a>
+    </div>
+</form>

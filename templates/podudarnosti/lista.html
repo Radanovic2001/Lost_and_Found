@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% set naslov = "Sve podudarnosti" if admin else "Moje podudarnosti" %}
+{% block title %}{{ naslov }} · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="prijave">
+    <span class="oznaka">{{ "Administracija" if admin else "Moje aktivnosti" }}</span>
+    <h1>{{ naslov }}</h1>
+    <div class="{{ 'spisak-veza' if admin else 'mreza-kartica' }}">
+        {% for v in veze %}
+        {% set a = v.izgubljena_prijava if admin else javne[v.izgubljena_prijava_id] %}
+        {% set b = v.pronadjena_prijava if admin else javne[v.pronadjena_prijava_id] %}
+        <article class="kartica veza">
+            <div><strong>Podudarnost #{{ v.podudarnost_id }}</strong><br>
+                <span class="stanje {{ v.status_podudarnosti|lower }}">{{ oznake[v.status_podudarnosti] }}</span>
+            </div>
+            {% for p in (a, b) %}
+            <div><small>{{ tipovi[p.tip_prijave] }} #{{ p.prijava_id }}{% if p.prijava_id in moje %} · Moja prijava{% endif %}</small>
+                {{ p.naziv_predmeta or "Naziv je skriven" }}
+            </div>
+            {% endfor %}
+            <div class="radnje"><a href="{{ url_for('podudarnosti.admin_detalji' if admin else 'podudarnosti.detalji_podudarnosti', broj=v.podudarnost_id) }}">Detalji →</a></div>
+        </article>
+        {% else %}
+        <p class="profil">Još nema evidentiranih podudarnosti.</p>
+        {% endfor %}
+    </div>
+    {% include "delovi/paginacija.html" %}
+</section>
+{% endblock %}

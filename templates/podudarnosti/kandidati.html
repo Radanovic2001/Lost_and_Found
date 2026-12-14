@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Kandidati za prijavu #{{ prijava.prijava_id }} · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="prijave">
+    <a class="saznaj" href="{{ url_for('prijave.detalji_prijave', prijava_id=prijava.prijava_id) }}">← Prijava #{{ prijava.prijava_id }}</a>
+    <h1>Kandidati za podudarnost</h1>
+    <div class="pozdrav"><div>
+        <strong>{{ tipovi[prijava.tip_prijave] }} · {{ prijava.naziv_predmeta }}</strong>
+        <p>{{ prijava.vrsta_predmeta }} · {{ prijava.mesto_dogadjaja }} · {{ prijava.datum_dogadjaja.strftime('%d.%m.%Y.') }}</p>
+    </div></div>
+    {% include "delovi/filteri_prijava.html" %}
+    {% if stranice %}
+    <div class="mreza-kartica">
+        {% for p in stranice.items %}
+        <article class="kartica">
+            <strong>Prijava #{{ p.prijava_id }}</strong>
+            <small>{{ tipovi[p.tip_prijave] }} · {{ p.vrsta_predmeta }}</small>
+            <h2>{{ p.naziv_predmeta }}</h2>
+            <p>{{ p.mesto_dogadjaja }} · {{ p.datum_dogadjaja.strftime('%d.%m.%Y.') }}</p>
+            <div class="radnje"><a href="{{ url_for('podudarnosti.poredjenje_prijava', prva=prijava.prijava_id, druga=p.prijava_id) }}">Uporedi prijave →</a></div>
+        </article>
+        {% else %}
+        <p class="profil">Nema novih kandidata. Proverite filtere ili izaberite sve kategorije.</p>
+        {% endfor %}
+    </div>
+    {% include "delovi/paginacija.html" %}
+    {% endif %}
+</section>
+{% endblock %}

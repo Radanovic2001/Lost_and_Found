@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Odbijanje podudarnosti · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="prijave usko">
+    <form class="profil zapis" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <span class="oznaka">Podudarnost #{{ v.podudarnost_id }}</span>
+        <h1>Odbiti podudarnost?</h1>
+        <p>Gubitak #{{ v.izgubljena_prijava_id }} · {{ v.izgubljena_prijava.naziv_predmeta }}</p>
+        <p>Pronalazak #{{ v.pronadjena_prijava_id }} · {{ v.pronadjena_prijava.naziv_predmeta }}</p>
+        <p>Potvrdite samo ako su predmeti različiti. Par ostaje evidentiran i ne može se ponovo povezati. Prijave ostaju zaključane za izmene i brisanje.</p>
+        <div class="radnje">
+            <a href="{{ url_for('podudarnosti.admin_detalji', broj=v.podudarnost_id) }}">Odustani</a>
+            <button class="dugme" name="potvrda" value="da">Odbij podudarnost</button>
+        </div>
+    </form>
+</section>
+{% endblock %}

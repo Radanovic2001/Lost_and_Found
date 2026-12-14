@@ -6,6 +6,7 @@
     <span class="oznaka">{{ "Administracija" if admin else "Moja tabla" }}</span>
     <h1>{{ naslov }}</h1>
     {% if admin %}
+    {% include "delovi/filteri_prijava.html" %}
     <table aria-label="Pregled svih prijava">
         <thead><tr><th>Broj</th><th>Predmet</th><th>Podnosilac</th><th>Evidentirano</th><th>Status</th><th>Pregled</th></tr></thead>
         <tbody>
@@ -29,7 +30,7 @@
         <a class="dugme" href="{{ url_for('prijave.prijavi_pronalazak') }}">Prijavi pronalazak</a>
     </div>
     <div class="mreza-kartica">
-        {% for p, povezana in redovi %}
+        {% for p in redovi %}
         <article class="kartica">
             <strong>Prijava #{{ p.prijava_id }}</strong>
             <small>{{ tipovi[p.tip_prijave] }} · {{ statusi[p.status_prijave] }}</small>
@@ -37,7 +38,7 @@
             <p>{{ p.vrsta_predmeta }}<br>{{ p.mesto_dogadjaja }} · {{ p.datum_dogadjaja.strftime('%d.%m.%Y.') }}</p>
             <div class="radnje">
                 <a href="{{ url_for('prijave.detalji_prijave', prijava_id=p.prijava_id) }}">Detalji →</a>
-                {% if p.status_prijave == "AKTIVNA" and not povezana %}
+                {% if p.status_prijave == "AKTIVNA" and p.prijava_id not in povezane %}
                 <a href="{{ url_for('prijave.izmeni_prijavu', prijava_id=p.prijava_id) }}">Izmeni</a>
                 <a class="opasno" href="{{ url_for('prijave.obrisi_prijavu', prijava_id=p.prijava_id) }}">Obriši</a>
                 {% endif %}
@@ -48,5 +49,6 @@
         {% endfor %}
     </div>
     {% endif %}
+    {% include "delovi/paginacija.html" %}
 </section>
 {% endblock %}

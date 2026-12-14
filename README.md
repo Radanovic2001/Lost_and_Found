@@ -187,6 +187,8 @@ Kada odgovarajući moduli budu dostupni, pripremiti sledeći probni scenario.
 
 ## Status projekta
 
+[Faza 5](#faza-5--pretraga-i-podudarnosti) obuhvata pretragu aktivnih predmeta, administrativni pregled, poređenje kandidata, evidentiranje i odbijanje parova i korisnički pregled podudarnosti. Šema baze i postupak pokretanja ostaju isti. Za nastavak razvoja pogledajte [uputstvo za Taru](#uputstvo-za-taru).
+
 Faza 4 dodaje evidentiranje gubitka i pronalaska, pregled, izmenu i fizičko brisanje dozvoljenih prijava. Administrator ima pregled svih prijava. [Vodič za Fazu 4](#faza-4--prijave-predmeta) sadrži postupak provere.
 
 Faza 1 obuhvata početnu stranicu, obradu grešaka i CSRF zaštitu. U Fazi 2 dodati su modeli, konfiguracija, komanda init-db i testovi. Faza 3 obuhvata naloge, sesiju, autorizaciju i kontrolne table. [Pokretanje Faze 3 i vodič za odbranu](#faza-3--pokretanje-i-odbrana) objašnjavaju prijavljivanje i lokalno kreiranje administratora.
@@ -383,7 +385,7 @@ Klasa `TestAktivnosti` dodaje tri metode uz prethodnih 49. U testnoj aplikaciji 
 
 ### Ograničenja lokalne verzije
 
-Projekat služi studentskoj demonstraciji na lokalnom računaru. Za javno produkciono korišćenje nedostaju ograničenje broja neuspešnih pokušaja prijave, potvrda email adrese, resetovanje lozinke, HTTPS i centralno opozivanje kopiranih sesija. Odjava uklanja trenutnu sesiju u pregledaču. Ne objavljujte ključeve, izvoze baze ni stvarne podatke. Profil, pretraga, utvrđivanje podudarnosti i preuzimanje ostaju u pripremi.
+Projekat služi studentskoj demonstraciji na lokalnom računaru. Za javno produkciono korišćenje nedostaju ograničenje broja neuspešnih pokušaja prijave, potvrda email adrese, resetovanje lozinke, HTTPS i centralno opozivanje kopiranih sesija. Odjava uklanja trenutnu sesiju u pregledaču. Ne objavljujte ključeve, izvoze baze ni stvarne podatke. Profil i preuzimanje ostaju u pripremi.
 
 ## Faza 4 – prijave predmeta
 
@@ -420,7 +422,7 @@ Otvorite http://127.0.0.1:5000/. Zaustavite server sa Ctrl+C. Administratorski d
 
 **Kreiranje.** `kreiraj_prijavu(tip)` formira objekat `nova`. Izraz `**podaci` raspakuje proverena polja u imenovane argumente modela. Vlasnik je prijavljeni korisnik. Model dodaje vreme evidentiranja, a baza broj i status AKTIVNA. Poziv add priprema unos, commit ga potvrđuje. Posle poruke sledi 303 na detalje, tako da osvežavanje ponavlja GET.
 
-**Čitanje.** `podudarnosti(broj)` sastavlja upit po oba strana ključa povezana uslovom ILI. Na listi se umesto jednog broja prosleđuje kolona spoljnog upita. EXISTS vraća za svaki red odgovor postoji li veza. Zato petlja dobija par `p, povezana` bez posebnog upita za svaku karticu. Administratorski upit koristi joinedload da zajedno učita prijavu i podnosioca. Oba pregleda sortiraju opadajuće po vremenu evidentiranja, pa po broju kod jednakog vremena. Trenutno nema podele na stranice.
+**Čitanje.** `podudarnosti(broj)` sastavlja upit po oba strana ključa povezana uslovom ILI. Od Faze 5 jedan dodatni upit sa EXISTS izdvaja brojeve povezanih prijava na trenutnoj stranici. Šablon proverava pripadnost skupu `povezane` bez posebnog upita za svaku karticu. Administratorski upit koristi joinedload da zajedno učita prijavu i podnosioca. Oba pregleda sortiraju opadajuće po vremenu evidentiranja, pa po broju kod jednakog vremena.
 
 **Izmena i brisanje.** `ucitaj_prijavu(broj, zakljucaj)` vraća objekat `p` i logičku vrednost `dozvoljeno`. Za nepostojeći broj sledi 404, za tuđu prijavu običnog korisnika 403. Administrator može da čita detalje. Rute za upis prethodno zahtevaju ulogu KORISNIK. GET otvara obrazac bez zaključavanja. U `promeni_prijavu` promenljiva `upis` je tačna za POST. Tada SELECT FOR UPDATE zaključava red do završetka transakcije. Posle provere vlasnika i aktivnog statusa drugi zaključavajući upit traži prvu vezu po bilo kom ključu. Dovoljna je jedna, uključujući odbijenu. PODUDARNOST je jedina direktna zavisnost prijave u sadašnjem modelu. Ostale poslovne veze prolaze kroz nju.
 
@@ -436,7 +438,107 @@ U testnom terminalu pokrenite `python -m unittest discover -s tests -v`. U tests
 
 Prošlo je 52 prethodna i 13 novih testova na potvrđenoj lost_and_found_test. Provereni su tipovi, zaštićena polja, datumi, granice, prikaz, izolacija vlasnika, izmene, potvrda brisanja, ovlašćenja, istek sesije, CSRF, oba neaktivna statusa i oba ključa za sva tri statusa podudarnosti.
 
+## Faza 5 – pretraga i podudarnosti
+
+### Ručna provera i primer za odbranu
+
+Pratite postupak iz Faze 4 za pokretanje nad potvrđenom bazom lost_and_found_test, sa namenskim nalogom i privremenim ključem. Koristite izmišljene podatke. Ako nemate probnog administratora, administratorski deo proverite automatskim testovima koji sami pripremaju naloge. Ne brišite postojeće administratore zbog testiranja.
+
+1. Ana prijavljuje gubitak plavog sata, Iva pronalazak ručnog sata. Izaberite istu kategoriju i mesto. Zapišite stvarne brojeve koje je dodelila baza.
+2. Ana otvara Pretragu, unosi broj sa znakom # ili deo naziva i bira period. Rezultat prikazuje osnovne podatke. Tuđi opis i identitet ostaju skriveni. Pokušaj otvaranja privatnih detalja tuđe prijave vraća 403.
+3. Administrator bira Sve prijave, detalje gubitka i Pronađi kandidate. Preko opcije Sve kategorije može proširiti izbor. Otvara poređenje i proverava naziv, vrstu, mesto, datume i opise. Za proveru zastarelog prikaza Iva u drugom pregledaču prvo izmeni opis. Slanje starog poređenja daje 409. Ponovnim pregledom i slanjem administrator evidentira potencijalnu podudarnost.
+4. Obe table pri sledećem učitavanju prikazuju uvećan broj potencijalnih podudarnosti. Obe prijave ostaju aktivne. Otvaranje stare forme za izmenu ili brisanje više ne omogućava upis. Treći korisnik ne vidi tuđu vezu ni preko direktne adrese.
+5. Za probni par različitih predmeta administrator iz detalja bira Odbij podudarnost. Proverite prvo odustajanje, potom potvrdu. Brojač se smanjuje, veza ostaje u istoriji, isti par više nije kandidat. Izmena i brisanje ostaju zabranjeni. Ovaj scenario ostavlja trajne probne zapise.
+
+### Rute i tok izvršavanja
+
+| Metoda i putanja | Funkcija i rezultat |
+| --- | --- |
+| GET /prijave/pretraga | pretraga_prijava prikazuje aktivne prijave korisniku |
+| GET /administrator/prijave | sve_prijave omogućava administratoru filtriranje svih statusa |
+| GET /administrator/prijave/42/kandidati | kandidati polazi od aktivne prijave broj 42 |
+| GET /administrator/podudarnosti/poredjenje?prva=42&druga=57 | poredjenje_prijava prikazuje obe prijave i potpis |
+| POST /administrator/podudarnosti/kreiranje | evidentiraj_podudarnost čuva dozvoljeni par |
+| GET /administrator/podudarnosti | sve_podudarnosti prikazuje sve parove |
+| GET /administrator/podudarnosti/11 | admin_detalji prikazuje oba predmeta sa opisima |
+| GET i POST /administrator/podudarnosti/11/odbijanje | odbij_podudarnost traži potvrdu pa obrađuje odluku |
+| GET /podudarnosti/moje | moje_podudarnosti prikazuje korisnikove parove svih statusa |
+| GET /podudarnosti/11 | detalji_podudarnosti prikazuje ograničene podatke učesniku |
+
+Brojevi u tabeli su primeri. U app.py je registrovan Blueprint podudarnosti, a u routes/autentifikacija.py obuhvaćen je postojećom proverom konfiguracije. Pre ulaska u POST rutu Flask-WTF proverava token. Funkcija proveri_pristup proverava ulogu na serveru. Gost se na GET preusmerava na prijavljivanje, a pogrešna uloga dobija 403. Uspešna promena završava se porukom i odgovorom 303. Neuspešni zahtevi ne obnavljaju aktivnost. Neispravan CSRF dobija 400, nedostupna baza 503.
+
+### Pretraga, prikaz i granice privatnosti
+
+U routes/prijave.py funkcija `procitaj_filtere` čita samo dozvoljene GET parametre. Rečnik `f` čuva vrednosti za obrazac i linkove. Lista `greske` zaustavlja pretragu uz 422. Parametar admin dozvoljava status, a kandidat izostavlja tip i status zato što ih server određuje iz polazne prijave. Funkcija `pozitivan_broj` vraća ceo broj u opsegu 1–2147483647 ili None. Kod pretrage broja uklanja se najviše jedan početni znak #. Naziv je ograničen na 150, a mesto na 200 znakova. Datumi moraju biti ispravni, od 01.01.1000. do danas i hronološki uređeni.
+
+`primeni_filtere(upit, f, javno)` dodaje po jedan WHERE uslov za svaki popunjen filter. Svi moraju važiti zajedno. Broj, kategorija, tip i status traže se tačno. Naziv i mesto koriste contains sa autoescape=True. Znakovi % i _ zato se traže doslovno, a poređenje slova zavisi od utf8mb4_unicode_ci. Granice datuma uključuju oba kraja. SQLAlchemy prosleđuje vrednosti kao parametre. Rezultati su sortirani po datumu prijave pa po broju, opadajuće. Podudarnosti se sortiraju po broju jer nemaju datum.
+
+`podeli` proverava parametar strana i poziva db.paginate. Stavke tekuće stranice su u items, ukupan broj u total. Neispravan format broja strane daje 400, nepostojeća naredna stranica 404. Prva može biti prazna. Kartice imaju do 12 stavki, administratorski spiskovi po 15. Šablon delovi/paginacija.html koristi iter_pages za brojeve i čuva odobrene filtere i argumente putanje. U delovi/filteri_prijava.html novi GET obrazac ne prenosi staru stranicu.
+
+Korisnička pretraga prvo bira samo brojeve aktivnih prijava. `javne_prijave` za te brojeve ili za parove učesnika čita samo broj, tip, kategoriju, datum događaja, naziv i mesto. Rečnik po broju omogućava spajanje sa parovima bez pojedinačnog upita za svaku karticu. Isti ograničeni prikaz važi i za sopstveni predmet na tim stranicama. Privatni detalji su i dalje dostupni vlasniku iz njegovih prijava. Email, telefon, opis, ime i identifikator drugog korisnika nisu deo javnih rezultata.
+
+`javni_tekst` u SQL CASE vraća NULL za sumnjiva polja. REGEXP prepoznaje @, uobičajene adrese sajtova i nizove sa najmanje šest cifara čak i sa separatorima. LOCATE uz EXISTS proverava i puno ime podnosioca u oba redosleda. `javna_kategorija` nepoznate kategorije svrstava u Ostalo. Isti izrazi se primenjuju **pre brojanja i paginacije** u WHERE uslovima. Zato skriveni deo naziva ili mesta ne utiče na pogotke. Opis i identitet nemaju korisnički filter. U obrascu prijave Python re odbija očigledne kontakte u nazivu i mestu, a SQL zaštita pokriva i ranije zapise.
+
+Ovo je ograničena provera slobodnog teksta. Nadimci, sama imena, privatne adrese, drugačije napisani kontakti i informacije podeljene između polja mogu ostati prepoznatljivi. Dugački brojevi modela mogu biti sakriveni i kada su bezazleni. Ne unosite poverljive podatke ni u pretragu jer GET parametri ostaju u adresi i istoriji pregledača. Kod velikog broja prijava pretraga dela teksta i regularni izrazi mogu biti sporiji.
+
+### Podudarnosti i potpis poređenja
+
+U routes/podudarnosti.py `oznake` prosleđuje šablonima srpske nazive. `moje_veze` izdvaja brojeve prijava prijavljenog korisnika. Uslov OR proverava oba strana ključa para. Funkcija `broj_potencijalnih` koristi COUNT samo za POTENCIJALNA. U routes/paneli.py korisnicki_panel poziva je pri otvaranju table. Nema periodičnog osvežavanja ni slanja poruka.
+
+`pregled(admin, broj)` koristi ulogu koju bira sama ruta. Kada broj nedostaje, dobija se lista. Kada postoji, uslov se dodaje istom upitu pa je tuđa veza korisniku jednako nedostupna kao nepostojeća (404). Administrator koristi joinedload za obe prijave. Korisniku se prosleđuju ograničene vrednosti iz javne_prijave, a skup moje služi za označavanje sopstvene strane. Šablon par.html se koristi i za poređenje i za detalje. Samo administratorski prikaz čita opise. CSS slaže predmete jedan ispod drugog na uskim ekranima.
+
+`par(gubitak, pronalazak)` sastavlja upit po tačnoj kombinaciji ključeva. Funkcija `kandidati` koristi NOT EXISTS da isključi svaki raniji par, čak i odbijen. Uzima aktivne prijave suprotnog tipa drugog korisnika. Kategorija je početni filter. Prazna vrednost ga uklanja. Administrator sam procenjuje sličnost, a redosled datuma služi za upozorenje.
+
+`proveri_par(unos, upis)` čita dva različita pozitivna broja iz URL-a ili obrasca. Pri pregledu ih učitava bez zaključavanja. Pri upisu poziva zakljucaj_prijave. Proverava aktivnost, različite tipove i različite vlasnike, prvo vraća gubitak pa pronalazak i odbija duplikat. Jedna prijava može učestvovati u više različitih parova.
+
+`potpis_poredjenja` uređuje svih devet atributa svake prijave istim redom i pretvara datume u ISO tekst. JSON precizno razdvaja vrednosti i uključuje oznaku namene i broj prijavljenog administratora. encode pretvara tekst u bajtove. HMAC-SHA256 iz postojećeg SECRET_KEY i tih bajtova pravi potpis. U skrivenom polju šalje se samo potpis uz brojeve para i zaseban CSRF token. Server ponavlja računanje nad zaključanim redovima i poredi potpise funkcijom compare_digest. Izmena opisa, vlasnika, datuma ili identifikatora čini prethodno poređenje nevažećim. Potpis ne šifruje podatke i ne predstavlja saglasnost ili potvrdu vlasništva. Ako su sve vrednosti vraćene na prvobitne, potpis ne otkriva međukorake.
+
+`evidentiraj_podudarnost` uzima administratora iz g.korisnik. Baza dodeljuje početni status. Postojeći jedinstveni ključ ostaje poslednja provera duplikata. Kod 1062 i poslovni konflikti pozivaju `konflikt` koji radi rollback i vraća šablon errors/409.html sa objašnjenjem. Druge greške baze obrađuje postojeći rukovalac SQLAlchemyError. `odbij_podudarnost` na GET prikazuje upozorenje. Na POST proverava potvrdu, ponovo čita zaključani par i proverava da nijedan povezani zahtev nema status različit od ODBIJEN. Menja samo status veze. Model nema poseban datum, razlog odbijanja ili polje za drugog administratora.
+
+### Uputstvo za Taru
+
+Redosled zaključavanja za buduće promene u Fazi 6 treba uskladiti sa sledećim postupkom. Svaki korak jedne odluke pripada istoj transakciji.
+
+1. **PRIJAVA.** Utvrditi brojeve potrebnih prijava. Funkcija `zakljucaj_prijave(a, b)` izvršava dva SELECT FOR UPDATE po primarnom ključu, u rastućem redosledu brojeva. Vraća objekte u traženom redosledu. I CRUD funkcija ucitaj_prijavu koristi populate_existing=True. Time SQLAlchemy osvežava već učitani objekat iz trenutnog zaključavajućeg čitanja. Ove provere raditi pre dodeljivanja novih vrednosti.
+2. **PODUDARNOST.** Potom zaključati potrebne parove prema rastućem podudarnost_id. Ponovo proveriti oba strana ključa, vlasnike, tipove i statuse. Pri kreiranju novog para proverava se njegovo postojanje. Pri odbijanju se ponovo učitava postojeći red. Ako se skup potrebnih prijava promenio, prekinuti transakciju i ponoviti proveru od početka.
+3. **ZAHTEV.** Tek potom zaključati relevantne zahteve po rastućem zahtev_id i proveriti relevantne sporove. Pri budućem podnošenju zahteva koristiti isto zaključavanje roditelja da istovremeno odbijanje ne ostavi nov zahtev nad odbijenim parom. Trenutna Faza 5 proverava samo postojanje blokirajućeg zahteva i ne menja zahteve.
+4. **Završetak.** Jedan commit potvrđuje povezane promene. Na grešku ili konflikt uraditi rollback i osloboditi zaključavanja. Ne držati transakciju otvorenom dok korisnik čita obrazac. Posle isteka čekanja ili zastoja ponovo pročitati stanje pre narednog pokušaja.
+
+| Događaj | Posledica |
+| --- | --- |
+| Administrator evidentira par | POTENCIJALNA, obe prijave ostaju AKTIVNA. Čak i prva veza trajno sprečava izmenu i brisanje obe prijave. |
+| Predmeti su različiti | Administrator može odbiti samo POTENCIJALNA posle pojedinačnog rešavanja aktivnih zahteva. NA_CEKANJU, U_OBRADI, U_SPORU i ODOBREN blokiraju odbijanje. ODBIJENA ostaje u istoriji bez ponavljanja para ili novih zahteva. |
+| Budući zahtev je odbijen zbog dokaza | Samo odbijanje zahteva ne menja podudarnost. Za ponavljanje važe pravila o novom obrazloženju i dokazima. |
+| Budući zahtev je odobren | Tek tada par postaje POTVRDJENA. Obe prijave prelaze u U_PROCESU_PREUZIMANJA. U istoj transakciji odbijaju se preostali potencijalni parovi koji dele bilo koju od te dve prijave. |
+
+Za buduće odobrenje proveriti konkurenciju po oba ključa. Pre odobrenja rešiti relevantne sporove i pojedinačno obrazložiti odluke o konkurentskim aktivnim zahtevima. Ne smeju postojati dva odobrena zahteva za istu prijavu gubitka ili pronalaska. Podnosilac se utvrđuje preko vlasnika prijave gubitka. Kontakt ostaje skriven do odgovarajućih obostranih saglasnosti. Funkcionalnosti faza 6 i 7 nisu uvedene.
+
+### Testovi Faze 5 i objašnjenje paralelne provere
+
+U posebnom CMD terminalu iz odeljka o testiranju Faze 3, sa namenskim nalogom i potvrđenom bazom lost_and_found_test, izvršite `python -m unittest discover -s tests -v`. Izostanak testne konfiguracije znači da će grupe zavisne od baze biti preskočene. Takav prolaz nije potpuna provera. Pre početka rada prošlo je 65 testova. Prvi prošireni prolaz otkrio je nedostajući import Korisnik u novom testu. Posle ispravke i dve dodatne provere prošlo je **109 od 109 testova** za 19,842 sekunde, bez preskakanja.
+
+- U tests/test_autentifikacija.py priprema izolovanih testova aktivnosti privremeno zamenjuje samo novi poziv brojača da bi isti testovi i dalje radili bez MariaDB. Stvarni COUNT proverava se nad testnom bazom za oba učesnika, trećeg korisnika, više parova i odbijanje.
+- U tests/test_pretraga.py ProbniPodaci priprema tri korisnika, dva administratora i dve prijave. Funkcija pristup pravi klijenta i preuzima CSRF token iz HTML-a. Posle testa ocisti uklanja probne zahteve, parove, prijave i korisnike po identifikatorima kreiranim u tom testu. Četrnaest testova proverava filtere, granice, privatnost, paginaciju i pristup.
+- U tests/test_podudarnosti.py trideset testova proverava izbor kandidata, oba smera para, potpis, zabrane, prikaz, brojač, odbijanje, osvežavanje objekata i istovremene upise. Funkcija obrazac uzima stvarni potpis preko GET rute, kreiraj šalje POST, a veze proverava sačuvane redove. Probni zapisi zahteva služe samo proveri zabrane odbijanja.
+
+U funkciji paralelno dve niti iz ThreadPoolExecutor šalju zahteve kroz različite Flask klijente. Svaki zahtev ima svoju SQLAlchemy sesiju. Događaji SQLAlchemy pre i posle izvršenja naredbe služe isključivo za sinhronizaciju testova. Posle stvarnog INSERT, UPDATE ili DELETE prva nit signalizira upisano i čeka signal pusti pre potvrde. Druga signalizira pokusaj pred SELECT FOR UPDATE. Test proverava različite MariaDB identifikatore konekcija i da se druga operacija ne završava dok prva drži zaključavanje. Event.wait ima vremensku granicu. Blok finally oslobađa prvu nit i uklanja posmatrače čak i pri grešci.
+
+| Prva operacija pa druga | Očekivani i ostvareni HTTP odgovori |
+| --- | --- |
+| Povezivanje pa izmena | 303, 409 |
+| Izmena pa zastarelo povezivanje | 303, 409 |
+| Povezivanje pa brisanje | 303, 409 |
+| Brisanje pa povezivanje | 303, 404 |
+| Dva administratora, isti par | 303, 409 i jedna veza |
+| Dva različita para sa zajedničkom prijavom | 303, 303 i dve veze |
+| Izazvana greška posle INSERT pre potvrde, zatim izmena | 503, 303 bez delimičnog upisa. Novi pokušaj povezivanja uspeva. |
+| Izmena drži zaključavanje dok povezivanje čeka | 303, 503 zbog isteka čekanja. Novi pokušaj uspeva. |
+
+U poslednjoj proveri SET SESSION skraćuje čekanje samo na drugoj testnoj konekciji na jednu sekundu. Na kraju se poziva dispose da se konekcije sa privremenim podešavanjem ne koriste ponovo. Nema promene globalnog režima MariaDB ni fajla my.ini. Provereno je čekanje na zaključavanje. Poseban ciklični zastoj nije namerno izazivan.
+
 ## Evidencija korišćenja veštačke inteligencije
+
+U Fazi 5 AI asistent je pripremio pretragu i paginaciju, ograničeni prikaz podataka, administratorsko poređenje i evidentiranje parova, odbijanje, korisnički brojač i prikaz podudarnosti. Dopunio je dokumentaciju za odbranu i nastavak rada i izvršio 109 testova. U Chrome-u je pregledao devet prikaza na širinama 1280, 390 i 320 px koristeći izmišljene podatke u šablonima. Članovi tima treba da pregledaju kod, posebno pravila privatnosti, transakcije i prelaze statusa.
 
 U Fazi 4 AI asistent je pripremio rute i šablone prijava, povezao table, dopunio stilove, testove i vodič za odbranu. Izvršio je 65 testova i pregledao šest prikaza sa izmišljenim podacima u Chrome-u na širinama 1280, 390 i 320 px. Tim treba da pregleda izmene i ponovi ručni scenario.
 

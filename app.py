@@ -13,6 +13,7 @@ from routes.autentifikacija import (ZAUZET_EMAIL, autentifikacija, sacuvaj_nalog
                                     ucitaj_korisnika, validiraj_registraciju)
 from routes.paneli import paneli
 from routes.prijave import prijave
+from routes.podudarnosti import podudarnosti
 from routes.main import main
 
 
@@ -39,6 +40,7 @@ def create_app(testiranje=False):
     app.register_blueprint(autentifikacija)
     app.register_blueprint(paneli)
     app.register_blueprint(prijave)
+    app.register_blueprint(podudarnosti)
 
     @app.after_request
     def privatni_odgovor(odgovor):
@@ -80,6 +82,10 @@ def create_app(testiranje=False):
             db.session.rollback()
             raise ClickException("Proverite vezu, bazu i dozvole za upis.") from None
         print("Administratorski nalog je uspešno kreiran.")
+
+    @app.errorhandler(409)
+    def promenjeno_stanje(greska):
+        return render_template("errors/409.html", poruka=greska.description), 409
 
     @app.errorhandler(403)
     def zabranjen_pristup(greska):
