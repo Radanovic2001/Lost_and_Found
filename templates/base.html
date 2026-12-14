@@ -19,8 +19,10 @@
                 {% if g.korisnik %}
                     {% if g.korisnik.uloga == "ADMINISTRATOR" %}
                         <a href="{{ url_for('paneli.administratorski_panel') }}">Administracija</a>
+                        <a href="{{ url_for('prijave.sve_prijave') }}">Sve prijave</a>
                     {% else %}
                         <a href="{{ url_for('paneli.korisnicki_panel') }}">Moja tabla</a>
+                        <a href="{{ url_for('prijave.moje_prijave') }}">Moje prijave</a>
                     {% endif %}
                     <form method="post" action="{{ url_for('autentifikacija.odjavljivanje') }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

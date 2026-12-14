@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ "Izmena prijave" if p else tipovi[tip] }} · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="prijave usko">
+    <span class="oznaka">{{ "Izmena prijave #" ~ p.prijava_id if p else "Nova prijava" }}</span>
+    <h1>{{ tipovi[tip] }}</h1>
+    <form class="obrazac" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <h2>Podaci o predmetu</h2>
+        <p>Sva polja su obavezna. Izostavite kontakt podatke, brojeve dokumenata i dokaze o vlasništvu.</p>
+        <div class="par">
+            <label class="polje">Kategorija
+                <select required name="vrsta_predmeta">
+                    <option value="">Izaberite kategoriju</option>
+                    {% for vrsta in kategorije %}
+                    <option{% if vrsta == podaci.vrsta_predmeta %} selected{% endif %}>{{ vrsta }}</option>
+                    {% endfor %}
+                </select>
+                {% if greske.vrsta_predmeta %}<small class="greska-polja">{{ greske.vrsta_predmeta }}</small>{% endif %}
+            </label>
+            <label class="polje">Naziv predmeta
+                <input required name="naziv_predmeta" minlength="3" maxlength="150" value="{{ podaci.naziv_predmeta }}">
+                {% if greske.naziv_predmeta %}<small class="greska-polja">{{ greske.naziv_predmeta }}</small>{% endif %}
+            </label>
+        </div>
+        <label class="polje">Opis predmeta
+            <textarea required rows="4" name="opis_predmeta" minlength="10" maxlength="2000" placeholder="Opišite boju, oblik i druge uočljive osobine.">{{ podaci.opis_predmeta }}</textarea>
+            <small class="{{ 'greska-polja' if greske.opis_predmeta }}">{{ greske.opis_predmeta or "Od 10 do 2.000 znakova" }}</small>
+        </label>
+        {% set dogadjaj = "gubitka" if tip == "GUBITAK" else "pronalaska" %}
+        <div class="par">
+            <label class="polje">Mesto {{ dogadjaj }}
+                <input required name="mesto_dogadjaja" minlength="2" maxlength="200" value="{{ podaci.mesto_dogadjaja }}">
+                {% if greske.mesto_dogadjaja %}<small class="greska-polja">{{ greske.mesto_dogadjaja }}</small>{% endif %}
+            </label>
+            <label class="polje">Datum {{ dogadjaj }}
+                <input required type="date" name="datum_dogadjaja" min="1000-01-01" max="{{ danas }}" value="{{ podaci.datum_dogadjaja }}">
+                {% if greske.datum_dogadjaja %}<small class="greska-polja">{{ greske.datum_dogadjaja }}</small>{% endif %}
+            </label>
+        </div>
+        <button class="dugme">{{ "Sačuvaj izmene" if p else "Sačuvaj prijavu" }}</button>
+        <p><a href="{{ url_for('prijave.detalji_prijave', prijava_id=p.prijava_id) if p else url_for('prijave.moje_prijave') }}">Odustani</a></p>
+    </form>
+</section>
+{% endblock %}

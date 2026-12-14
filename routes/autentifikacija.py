@@ -82,7 +82,7 @@ def ucitaj_korisnika():
     if request.endpoint == "static":
         return
     if not (current_app.secret_key or "").strip() or "sqlalchemy" not in current_app.extensions:
-        if request.blueprint in ("autentifikacija", "paneli"):
+        if request.blueprint in ("autentifikacija", "paneli", "prijave"):
             abort(503)
         return
     sifra = session.get("korisnik_id")

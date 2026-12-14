@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Brisanje prijave #{{ p.prijava_id }} · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="prijave usko">
+    <form class="profil zapis" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <span class="oznaka">Prijava #{{ p.prijava_id }}</span>
+        <h1>Trajno obrisati prijavu?</h1>
+        <p><strong>{{ p.naziv_predmeta }}</strong> · {{ tipovi[p.tip_prijave] }}</p>
+        <p>{{ p.mesto_dogadjaja }} · {{ p.datum_dogadjaja.strftime('%d.%m.%Y.') }}</p>
+        <p>Ova radnja se ne može poništiti.</p>
+        {% if greska %}<p class="opasno" role="alert">Brisanje nije potvrđeno.</p>{% endif %}
+        <div class="radnje">
+            <a href="{{ url_for('prijave.detalji_prijave', prijava_id=p.prijava_id) }}">Odustani</a>
+            <button class="dugme" name="potvrda" value="da">Trajno obriši prijavu</button>
+        </div>
+    </form>
+</section>
+{% endblock %}

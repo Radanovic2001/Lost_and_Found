@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% set naslov = "Sve prijave" if admin else "Moje prijave" %}
+{% block title %}{{ naslov }} · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="prijave">
+    <span class="oznaka">{{ "Administracija" if admin else "Moja tabla" }}</span>
+    <h1>{{ naslov }}</h1>
+    {% if admin %}
+    <table aria-label="Pregled svih prijava">
+        <thead><tr><th>Broj</th><th>Predmet</th><th>Podnosilac</th><th>Evidentirano</th><th>Status</th><th>Pregled</th></tr></thead>
+        <tbody>
+        {% for p in redovi %}
+        <tr>
+            <td><strong>#{{ p.prijava_id }}</strong></td>
+            <td>{{ p.naziv_predmeta }}<small>{{ tipovi[p.tip_prijave] }}</small></td>
+            <td>{{ p.korisnik.ime }} {{ p.korisnik.prezime }}</td>
+            <td>{{ p.datum_prijave.strftime('%d.%m.%Y. %H:%M') }}</td>
+            <td>{{ statusi[p.status_prijave] }}</td>
+            <td><a href="{{ url_for('prijave.detalji_prijave', prijava_id=p.prijava_id) }}">Detalji →</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6">Nema evidentiranih prijava.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="radnje">
+        <a class="dugme" href="{{ url_for('prijave.prijavi_gubitak') }}">Prijavi gubitak</a>
+        <a class="dugme" href="{{ url_for('prijave.prijavi_pronalazak') }}">Prijavi pronalazak</a>
+    </div>
+    <div class="mreza-kartica">
+        {% for p, povezana in redovi %}
+        <article class="kartica">
+            <strong>Prijava #{{ p.prijava_id }}</strong>
+            <small>{{ tipovi[p.tip_prijave] }} · {{ statusi[p.status_prijave] }}</small>
+            <h2>{{ p.naziv_predmeta }}</h2>
+            <p>{{ p.vrsta_predmeta }}<br>{{ p.mesto_dogadjaja }} · {{ p.datum_dogadjaja.strftime('%d.%m.%Y.') }}</p>
+            <div class="radnje">
+                <a href="{{ url_for('prijave.detalji_prijave', prijava_id=p.prijava_id) }}">Detalji →</a>
+                {% if p.status_prijave == "AKTIVNA" and not povezana %}
+                <a href="{{ url_for('prijave.izmeni_prijavu', prijava_id=p.prijava_id) }}">Izmeni</a>
+                <a class="opasno" href="{{ url_for('prijave.obrisi_prijavu', prijava_id=p.prijava_id) }}">Obriši</a>
+                {% endif %}
+            </div>
+        </article>
+        {% else %}
+        <p class="profil">Još nemate prijava. Izaberite gubitak ili pronalazak da biste dodali prvu.</p>
+        {% endfor %}
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

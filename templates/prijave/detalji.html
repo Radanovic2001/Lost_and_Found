@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Prijava #{{ p.prijava_id }} · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="prijave usko">
+    {% set admin = g.korisnik.uloga == "ADMINISTRATOR" %}
+    <a class="saznaj" href="{{ url_for('prijave.sve_prijave' if admin else 'prijave.moje_prijave') }}">← {{ "Sve prijave" if admin else "Moje prijave" }}</a>
+    <article class="profil zapis">
+        <span class="oznaka">Prijava #{{ p.prijava_id }}</span>
+        <h1>{{ p.naziv_predmeta }}</h1>
+        <p>{{ tipovi[p.tip_prijave] }} · <strong>{{ statusi[p.status_prijave] }}</strong></p>
+        <dl>
+            <dt>Kategorija</dt><dd>{{ p.vrsta_predmeta }}</dd>
+            <dt>Opis</dt><dd>{{ p.opis_predmeta }}</dd>
+            <dt>Mesto događaja</dt><dd>{{ p.mesto_dogadjaja }}</dd>
+            <dt>Datum događaja</dt><dd>{{ p.datum_dogadjaja.strftime('%d.%m.%Y.') }}</dd>
+            <dt>Evidentirano</dt><dd>{{ p.datum_prijave.strftime('%d.%m.%Y. %H:%M') }}</dd>
+            {% if admin %}
+            <dt>Podnosilac</dt><dd>{{ p.korisnik.ime }} {{ p.korisnik.prezime }}</dd>
+            {% endif %}
+        </dl>
+        {% if dozvoljeno %}
+        <div class="radnje">
+            <a class="dugme" href="{{ url_for('prijave.izmeni_prijavu', prijava_id=p.prijava_id) }}">Izmeni prijavu</a>
+            <a class="opasno" href="{{ url_for('prijave.obrisi_prijavu', prijava_id=p.prijava_id) }}">Obriši prijavu</a>
+        </div>
+        {% elif not admin %}
+        <p class="poruka">Izmena i brisanje su mogući samo za aktivnu prijavu bez podudarnosti.</p>
+        {% endif %}
+    </article>
+</section>
+{% endblock %}

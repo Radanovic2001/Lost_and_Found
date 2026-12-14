@@ -12,12 +12,19 @@
     </div>
     <div class="mreza-kartica">
         {% for naslov, stavke in [
-            ('Prijava i pretraga', ["Prijava izgubljenog predmeta","Prijava pronađenog predmeta","Pregled i pretraga predmeta"]),
-            ('Moje aktivnosti', ["Moje prijave i podudarnosti","Podnošenje i pregled zahteva","Dokazi o vlasništvu"]),
+            ('Prijave predmeta', ["Pretraga predmeta"]),
+            ('Moje aktivnosti', ["Moje podudarnosti","Podnošenje i pregled zahteva","Dokazi o vlasništvu"]),
             ('Preuzimanje', ["Praćenje mojih sporova","Saglasnost za kontakt","Dogovor i potvrda primopredaje"])] %}
         <article class="kartica">
             <span class="oznaka">0{{ loop.index }}</span>
             <h2>{{ naslov }}</h2>
+            {% if loop.first %}
+            <div class="radnje">
+                <a href="{{ url_for('prijave.prijavi_gubitak') }}">Prijavi gubitak</a>
+                <a href="{{ url_for('prijave.prijavi_pronalazak') }}">Prijavi pronalazak</a>
+                <a href="{{ url_for('prijave.moje_prijave') }}">Moje prijave →</a>
+            </div>
+            {% endif %}
             <ul>{% for stavka in stavke %}<li>{{ stavka }}</li>{% endfor %}</ul>
             <span class="u-pripremi">U pripremi</span>
         </article>

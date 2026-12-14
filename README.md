@@ -187,6 +187,8 @@ Kada odgovarajući moduli budu dostupni, pripremiti sledeći probni scenario.
 
 ## Status projekta
 
+Faza 4 dodaje evidentiranje gubitka i pronalaska, pregled, izmenu i fizičko brisanje dozvoljenih prijava. Administrator ima pregled svih prijava. [Vodič za Fazu 4](#faza-4--prijave-predmeta) sadrži postupak provere.
+
 Faza 1 obuhvata početnu stranicu, obradu grešaka i CSRF zaštitu. U Fazi 2 dodati su modeli, konfiguracija, komanda init-db i testovi. Faza 3 obuhvata naloge, sesiju, autorizaciju i kontrolne table. [Pokretanje Faze 3 i vodič za odbranu](#faza-3--pokretanje-i-odbrana) objašnjavaju prijavljivanje i lokalno kreiranje administratora.
 
 ### Provera Faze 2 na izolovanim instancama XAMPP MariaDB 10.4.32
@@ -381,9 +383,62 @@ Klasa `TestAktivnosti` dodaje tri metode uz prethodnih 49. U testnoj aplikaciji 
 
 ### Ograničenja lokalne verzije
 
-Projekat služi studentskoj demonstraciji na lokalnom računaru. Za javno produkciono korišćenje nedostaju ograničenje broja neuspešnih pokušaja prijave, potvrda email adrese, resetovanje lozinke, HTTPS i centralno opozivanje kopiranih sesija. Odjava uklanja trenutnu sesiju u pregledaču. Ne objavljujte ključeve, izvoze baze ni stvarne podatke. Profil i poslovni tokovi ostaju u pripremi.
+Projekat služi studentskoj demonstraciji na lokalnom računaru. Za javno produkciono korišćenje nedostaju ograničenje broja neuspešnih pokušaja prijave, potvrda email adrese, resetovanje lozinke, HTTPS i centralno opozivanje kopiranih sesija. Odjava uklanja trenutnu sesiju u pregledaču. Ne objavljujte ključeve, izvoze baze ni stvarne podatke. Profil, pretraga, utvrđivanje podudarnosti i preuzimanje ostaju u pripremi.
+
+## Faza 4 – prijave predmeta
+
+### Ručna provera
+
+U odeljku „Testiranje u posebnom CMD terminalu“ pratite korake do uspešnog završetka testova. Koristite nalog sa pravima samo nad lost_and_found_test. Pre komande `exit` pokrenite sledeću komandu koja priprema privremeni ključ samo za taj proces i bira testnu bazu.
+
+```cmd
+python -c "import secrets,os; os.environ['SECRET_KEY']=secrets.token_hex(32); from app import create_app; create_app(testiranje=True).run()"
+```
+
+Otvorite http://127.0.0.1:5000/. Zaustavite server sa Ctrl+C. Administratorski deo ručnog scenarija koristite samo uz postojeći probni nalog. Trajno kreiranje administratora u testnoj bazi ometa test prvog administratora. Automatski testovi samostalno pripremaju i uklanjaju svoje probne naloge.
+
+1. Kao izmišljeni korisnik na tabli izaberite „Prijavi gubitak“. Proverite današnji datum. Unesite kategoriju Ključevi, naziv Plavi ključevi, opis Dva ključa sa priveskom i mesto Čitaonica. Sačuvajte i zabeležite broj iz detalja.
+2. Prijavite pronalazak od juče. Na stranici „Moje prijave“ proverite redosled i oba broja. Otvorite izmenu prve prijave, pokušajte sa prekratkim opisom pa ispravite opis i proverite da je broj ostao isti.
+3. Drugi korisnik ne vidi tuđe kartice. Direktna adresa tuđih detalja daje 403. Administrator kroz „Sve prijave“ vidi oba zapisa i ime podnosioca, bez radnji za izmenu i brisanje.
+4. Kao vlasnik otvorite brisanje, odustanite i proverite da zapis postoji. Ponovite i potvrdite brisanje isključivo probnog zapisa. Stara adresa sada daje 404. Druga prijava ostaje.
+
+### Tok zahteva i funkcije za odbranu
+
+`app.py` registruje Blueprint `prijave`. U `routes/autentifikacija.py` funkcija `ucitaj_korisnika` obuhvata i ovu grupu proverom konfiguracije. Identitet dolazi iz sesije i baze. Flask-WTF proverava token pre POST rute (400 za neispravan token). `proveri_pristup` vraća preusmeravanje gostu ili prekida obradu za pogrešnu ulogu. Uspešne rute koriste postojeću obnovu aktivnosti. Neuspešni odgovori je ne produžavaju.
+
+| Putanja i metoda | Funkcija u routes/prijave.py i rezultat |
+| --- | --- |
+| GET, POST /prijave/gubitak | prijavi_gubitak prosleđuje GUBITAK funkciji kreiraj_prijavu |
+| GET, POST /prijave/pronalazak | prijavi_pronalazak prosleđuje PRONALAZAK istoj funkciji |
+| GET /prijave/moje | moje_prijave filtrira po identifikatoru prijavljenog korisnika |
+| GET /administrator/prijave | sve_prijave prikazuje sve zapise samo administratoru |
+| GET /prijave/42 | detalji_prijave učitava primer broja 42 za vlasnika ili administratora |
+| GET, POST /prijave/42/izmena | izmeni_prijavu poziva promeni_prijavu sa brisanje=False |
+| GET, POST /prijave/42/brisanje | obrisi_prijavu poziva istu funkciju sa brisanje=True |
+
+**Unos.** GET prikazuje obrazac. Kod nove prijave `tip` bira ruta, a datum je današnji po lokalnom satu servera. POST poziva `procitaj_obrazac()`. Rečnik `podaci` sadrži samo pet dozvoljenih polja. `greske` povezuje ime polja sa porukom. Petlja uklanja spoljne razmake, ujednačava prelome reda i proverava uključive granice. Naziv ima 3–150 znakova, mesto 2–200, opis 10–2.000. Prve dve gornje granice prate VARCHAR, a poslednja je ograničenje obrasca za TEXT. Kategorija mora biti iz liste KATEGORIJE čije stavke staju u VARCHAR(100). Metoda date.fromisoformat proverava kalendar, a poređenje sa isoformat zahteva oblik GGGG-MM-DD. Datum je od 01.01.1000. do danas. Neispravan unos vraća obrazac sa porukama i statusom 422.
+
+**Kreiranje.** `kreiraj_prijavu(tip)` formira objekat `nova`. Izraz `**podaci` raspakuje proverena polja u imenovane argumente modela. Vlasnik je prijavljeni korisnik. Model dodaje vreme evidentiranja, a baza broj i status AKTIVNA. Poziv add priprema unos, commit ga potvrđuje. Posle poruke sledi 303 na detalje, tako da osvežavanje ponavlja GET.
+
+**Čitanje.** `podudarnosti(broj)` sastavlja upit po oba strana ključa povezana uslovom ILI. Na listi se umesto jednog broja prosleđuje kolona spoljnog upita. EXISTS vraća za svaki red odgovor postoji li veza. Zato petlja dobija par `p, povezana` bez posebnog upita za svaku karticu. Administratorski upit koristi joinedload da zajedno učita prijavu i podnosioca. Oba pregleda sortiraju opadajuće po vremenu evidentiranja, pa po broju kod jednakog vremena. Trenutno nema podele na stranice.
+
+**Izmena i brisanje.** `ucitaj_prijavu(broj, zakljucaj)` vraća objekat `p` i logičku vrednost `dozvoljeno`. Za nepostojeći broj sledi 404, za tuđu prijavu običnog korisnika 403. Administrator može da čita detalje. Rute za upis prethodno zahtevaju ulogu KORISNIK. GET otvara obrazac bez zaključavanja. U `promeni_prijavu` promenljiva `upis` je tačna za POST. Tada SELECT FOR UPDATE zaključava red do završetka transakcije. Posle provere vlasnika i aktivnog statusa drugi zaključavajući upit traži prvu vezu po bilo kom ključu. Dovoljna je jedna, uključujući odbijenu. PODUDARNOST je jedina direktna zavisnost prijave u sadašnjem modelu. Ostale poslovne veze prolaze kroz nju.
+
+Ako je Ana otvorila obrazac pre evidentiranja podudarnosti, novi POST čita trenutno stanje pod zaključavanjem. Kada veza već postoji, rollback oslobađa zaključavanje i detalji objašnjavaju zabranu uz 409. Ako je promena dozvoljena, izmena dodeljuje samo pet proverenih vrednosti. Brisanje zahteva dugme koje šalje potvrda=da. Delete fizički uklanja samo tu prijavu pri commit-u. Neispravan unos ili izostanak potvrde oslobađa zaključavanje uz rollback i vraća 422. Postojeći rukovalac SQLAlchemyError u app.py poništava neuspešan upis i vraća 503. Prekinut zahtev bez potvrde završava se uklanjanjem sesije baze i oslobađanjem zaključavanja.
+
+**Dogovor za Fazu 5.** Pri budućem formiranju para treba zaključati obe prijave rastućim redom brojeva u istoj transakciji. Posle čekanja ponovo pročitati trenutno stanje, proveriti postojanje, tipove, različite vlasnike, aktivnost, aktuelne opise i postojeće veze pa tek tada upisati par. Ako je prijava obrisana ili više ne odgovara izboru, poništiti pokušaj. Redosled smanjuje rizik od međusobnog čekanja. Faza 4 ne kreira podudarnosti u aplikaciji.
+
+**Prikaz.** Funkcija `oznake` preko context_processor daje šablonima rečnike tipova i statusa. U templates/prijave zajednički obrazac koristi unete vrednosti ili objekat prijave. Lista koristi grananje po ulozi i for/else za prazan pregled. Detalji prikazuju broj, opis i datume. Zaseban šablon potvrde štiti od slučajnog brisanja. Jinja automatski prikazuje korisnički unos kao tekst. Veze u base.html i panelima zavise od uloge. CSS na užem ekranu slaže polja i ćelije tabele jedno ispod drugog.
+
+### Automatska provera Faze 4
+
+U testnom terminalu pokrenite `python -m unittest discover -s tests -v`. U tests/test_prijave.py setUpClass bira testni režim, setUp proverava bazu i pravi tri izmišljena naloga. Funkcija pristup simulira sesiju i uzima pravi CSRF token. Funkcije posalji i nova šalju obrasce, procitaj proverava sačuvani red, a proveri_zabranu ispituje obe radnje. Funkcija ocisti uklanja probne veze, prijave i naloge po identifikatorima iz tog testa. Test rollback koristi privremeno simuliranu grešku commit-a. Provera naknadne veze simulira promenu između GET i POST zahteva, bez paralelnih procesa.
+
+Prošlo je 52 prethodna i 13 novih testova na potvrđenoj lost_and_found_test. Provereni su tipovi, zaštićena polja, datumi, granice, prikaz, izolacija vlasnika, izmene, potvrda brisanja, ovlašćenja, istek sesije, CSRF, oba neaktivna statusa i oba ključa za sva tri statusa podudarnosti.
 
 ## Evidencija korišćenja veštačke inteligencije
+
+U Fazi 4 AI asistent je pripremio rute i šablone prijava, povezao table, dopunio stilove, testove i vodič za odbranu. Izvršio je 65 testova i pregledao šest prikaza sa izmišljenim podacima u Chrome-u na širinama 1280, 390 i 320 px. Tim treba da pregleda izmene i ponovi ručni scenario.
 
 U završnoj doradi Faze 3 AI asistent je premestio obnovu sesije u obradu odgovora, dodao tri testa aktivnosti i proverio broj ranijih scrypt heševa agregatnim upitom u razvojnoj bazi samo za čitanje.
 
