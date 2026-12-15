@@ -206,9 +206,8 @@ Za razvoj aplikacije planirano je korišćenje sledećih tehnologija:
 - CSS – vizuelni izgled aplikacije.
 - Jinja2 – dinamički prikaz podataka.
 - Flask-WTF – CSRF zaštita.
-- MariaDB – trajno čuvanje podataka od Faze 2.
-- Flask-SQLAlchemy i PyMySQL – modeli i povezivanje sa MariaDB.
-- XAMPP i phpMyAdmin – lokalni servis baze i upravljanje bazom.
+- SQLite – lokalna relaciona baza u direktorijumu instance.
+- Flask-SQLAlchemy i standardni Python sqlite3 – modeli, upiti i transakcije.
 - Python unittest i Flask test client – automatske provere.
 - Git – upravljanje verzijama programskog koda.
 - GitHub – zajednički razvoj aplikacije.
@@ -255,7 +254,7 @@ Aplikacija treba da obezbedi:
 
 ## 10. Prioriteti razvoja
 
-Za odbranu treba demonstrirati zaokružen tok od dve prijave preko provere vlasništva do primopredaje i zatvaranja povezanih prijava. CRUD na nivou aplikacije obuhvata unos, pregled, izmenu i fizičko brisanje sopstvene aktivne prijave bez povezanih zapisa. Matija razvija i pretragu i filtriranje. Tara vodi proces preuzimanja. Oba člana proveravaju povezane tabele, validaciju i trajno čuvanje podataka u MariaDB.
+Za odbranu treba demonstrirati zaokružen tok od dve prijave preko provere vlasništva do primopredaje i zatvaranja povezanih prijava. CRUD na nivou aplikacije obuhvata unos, pregled, izmenu i fizičko brisanje sopstvene aktivne prijave bez povezanih zapisa. Matija razvija i pretragu i filtriranje. Tara vodi proces preuzimanja. Oba člana proveravaju povezane tabele, validaciju i trajno čuvanje podataka u SQLite bazi.
 
 Tim održava urednu Git istoriju i dokumentuje uspešne, neuspešne i granične slučajeve. Pre predaje oba člana proveravaju pokretanje iz novog foldera i pripremu probnih podataka prema README-u, objašnjavaju celokupan kod i pripremaju zaseban AI statement prema fakultetskom šablonu.
 

@@ -17,6 +17,7 @@ Pre početka programiranja AI agent mora pregledati sledeće fajlove:
 - docs/opis-projekta.md
 - docs/poslovna-pravila.md
 - docs/relacioni-model.md
+- docs/migracija-sqlite.md
 
 Navedeni dokumenti predstavljaju osnovu za razvoj aplikacije.
 
@@ -33,8 +34,8 @@ Za razvoj aplikacije koristiti:
 - Jinja2
 - HTML
 - CSS
-- MariaDB uz XAMPP i phpMyAdmin za lokalni rad
-- Flask-SQLAlchemy i PyMySQL
+- SQLite preko standardnog Python modula sqlite3
+- Flask-SQLAlchemy
 - Flask-WTF za CSRF zaštitu
 - Python unittest i Flask test client
 - Git
@@ -64,6 +65,10 @@ Ne uvoditi dodatne biblioteke, razvojne okvire ili tehnologije bez prethodnog od
 Strukturu projekta moguće je prilagoditi uz prethodno odobrenje članova tima.
 
 ## 5. Baza podataka
+
+Koristiti instance/lost_and_found.db za lokalni rad i instance/lost_and_found_test.db za testove. Ne deliti fajlove baze, dnevnike ili tajni ključ. Koristiti create_app(testiranje=True) pre povezivanja za svaki test sa upisom. Proveriti putanju, fizičku odvojenost fajlova, aktivne strane ključeve i CHECK na svakoj konekciji. Testovi izolacije koriste privremeni folder. Ne preskakati testove zbog odsustva serverske konfiguracije. Ne menjati niti brisati ranije baze ili rezervne kopije.
+
+U fazama 6 i 7 pre prve izmene pozvati zapocni_promenu(uloga) za zaštićene rute. Ona zatvara prethodno čitanje i preko zapocni_upis() pokreće BEGIN IMMEDIATE. Ponovo učitati nalog i relevantne zapise, proveriti vlasništvo, statuse, konkurentske zahteve i sporove u istoj transakciji. Ne započinjati novu transakciju unutar započetog upisa. Uspeh potvrditi jednim commit-om, a na grešku izvršiti rollback. Ne držati pravo upisa tokom ručnog unosa. Ne koristiti zaključavanje redova. Pogledati docs/migracija-sqlite.md.
 
 Implementirati svih osam entiteta:
 
@@ -318,7 +323,7 @@ Dokumentaciju o korišćenju veštačke inteligencije pripremiti u skladu sa zah
 
 ## 16. Kriterijumi završetka projekta
 
-Za predaju demonstrirati zaokružen proces od prijave do potvrđene predaje kroz povezane tabele u MariaDB. Pokazati sva četiri CRUD postupka na nivou aplikacije, pretragu, filtriranje i serversku validaciju. Matija implementira fizičko brisanje samo sopstvene aktivne prijave bez podudarnosti i drugih zavisnih zapisa.
+Za predaju demonstrirati zaokružen proces od prijave do potvrđene predaje kroz povezane tabele u SQLite bazi. Pokazati sva četiri CRUD postupka na nivou aplikacije, pretragu, filtriranje i serversku validaciju. Matija implementira fizičko brisanje samo sopstvene aktivne prijave bez podudarnosti i drugih zavisnih zapisa.
 
 Dokumentovati uspešne, neuspešne i granične slučajeve sa očekivanim i stvarnim ishodima. Održavati urednu Git istoriju i konkretnu podelu rada. README mora opisati pokretanje iz novog foldera i pripremu izmišljenih probnih podataka. Za konačnu predaju iz razvojne evidencije pripremiti zaseban AI statement prema šablonu fakulteta. Oba člana moraju razumeti sav predati kod.
 

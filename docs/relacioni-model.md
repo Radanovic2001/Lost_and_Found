@@ -4,15 +4,11 @@
 
 Baza podataka aplikacije Lost & Found zasniva se na prethodno izrađenom ER modelu i sadrži osam međusobno povezanih tabela.
 
-Od Faze 2 koristiće se MariaDB uz Flask-SQLAlchemy i PyMySQL. Sledeći koraci su plan povezivanja. U Fazi 1 aplikacija nema vezu sa bazom.
+### Tehnička realizacija
 
-### Plan rada sa bazom
+Flask-SQLAlchemy koristi lokalnu SQLite bazu. U create_app se pre db.init_app bira instance/lost_and_found.db ili, za testiranje, instance/lost_and_found_test.db. Komanda init-db proverava strukturu i kreira nedostajuće tabele. Modeli koriste db.Model, db.Column, db.ForeignKey i db.relationship. Na svakoj konekciji uključuju se strani ključevi. Sedam jednostavnih primarnih ključeva koristi SQLite AUTOINCREMENT. SAGLASNOST zadržava složeni ključ. Dodatne fizičke provere sprovode dužine i formate iz modela.
 
-1. Svaki član u XAMPP-u pokreće lokalni MariaDB servis i kroz phpMyAdmin priprema praznu bazu sa skupom znakova `utf8mb4` i zasebnim lokalnim nalogom. Tabele oba člana nastaju iz istih modela i koriste InnoDB radi transakcija i stranih ključeva.
-2. U `models.py` koristiti `from flask_sqlalchemy import SQLAlchemy` i `db = SQLAlchemy()`. U `create_app()` učitati lokalne vrednosti `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` i `DB_PASSWORD`. Port pretvoriti u ceo broj. Pomoću `URL.create()` iz paketa `sqlalchemy` zadati drajver `mysql+pymysql`, odvojene parametre veze i `query={"charset": "utf8mb4"}`. Rezultat postaviti u `SQLALCHEMY_DATABASE_URI` pre `db.init_app(app)`.
-3. Klase nasleđuju `db.Model`. Eksplicitno navesti `__tablename__`, `db.Column()`, `primary_key`, `db.ForeignKey()`, `nullable` i `unique` prema tabelama. Za jedinstven par prijava koristiti zajedničko ograničenje. Za SAGLASNOST oba ključa nose `primary_key=True`. Koristiti `db.relationship()` gde pojednostavljuje čitanje, uz izričit izbor stranog ključa za svaku od dve veze ka PRIJAVA.
-4. U narednim poslovnim modulima za liste koristiti `db.select()`, `where()`, `order_by()` i `db.session.scalars()`. Za pojedinačni zapis koristiti `db.get_or_404()` i zasebno proveriti ovlašćenje.
-5. Za unos koristiti `db.session.add()`, za izmenu ažurirati učitani objekat, a za dozvoljeno fizičko brisanje prijave `db.session.delete()`. Povezane promene završiti jednim `db.session.commit()`. Pri grešci izvršiti `db.session.rollback()`. Ne brisati zavisne zapise kaskadno da bi se zaobišla zabrana brisanja.
+Kritičan upis počinje sa BEGIN IMMEDIATE pre ponovnog čitanja podataka. Povezane promene završavaju se jednim commit-om ili rollback-om. Nema kaskadnog brisanja. [Tehnički vodič](migracija-sqlite.md) opisuje transakcije i testiranje.
 
 Tabele su podeljene prema poslovnim procesima:
 

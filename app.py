@@ -7,7 +7,7 @@ from flask import Flask, g, render_template, request, session
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from sqlalchemy.exc import SQLAlchemyError
 
-from baza import RAZVOJNA, TESTNA, adresa_baze, kreiraj_tabele, proveri_vezu
+from baza import RAZVOJNA, TESTNA, podesi_bazu, kreiraj_tabele, proveri_vezu
 from models import Korisnik, db
 from routes.autentifikacija import (ZAUZET_EMAIL, autentifikacija, sacuvaj_nalog,
                                     ucitaj_korisnika, validiraj_registraciju)
@@ -20,16 +20,12 @@ from routes.main import main
 def create_app(testiranje=False):
     app = Flask(__name__)
     app.config["TESTING"] = testiranje
-    # Početna stranica i CSRF ne zahtevaju bazu. Pogrešna konfiguracija
-    # zaustavlja samo rad sa bazom, a u testnom režimu odmah prijavljuje grešku.
     try:
-        app.config["SQLALCHEMY_DATABASE_URI"] = adresa_baze(testiranje)
-    except ValueError as greska:
+        podesi_bazu(app, testiranje)
+    except (ValueError, OSError):
         if testiranje:
             raise
-        app.config["DB_GRESKA"] = str(greska)
-    else:
-        db.init_app(app)
+        app.config["DB_GRESKA"] = "Proverite putanju i dozvole za SQLite bazu."
     app.config.update(SECRET_KEY=os.getenv("SECRET_KEY"), SESSION_COOKIE_HTTPONLY=True,
                       SESSION_COOKIE_SAMESITE="Lax", SESSION_REFRESH_EACH_REQUEST=False,
                       PERMANENT_SESSION_LIFETIME=timedelta(minutes=60))
@@ -64,6 +60,7 @@ def create_app(testiranje=False):
             upit = db.select(Korisnik.korisnik_id).where(Korisnik.uloga == "ADMINISTRATOR")
             if db.session.scalar(upit) is not None:
                 raise ClickException("Administrator već postoji.")
+            db.session.rollback()
             podaci = {}
             for polje in ("ime", "prezime", "email", "telefon"):
                 podaci[polje] = prompt(polje.capitalize()).strip()
@@ -73,12 +70,12 @@ def create_app(testiranje=False):
             greske = validiraj_registraciju(podaci, lozinka, potvrda)
             if greske:
                 raise ClickException(" ".join(greske.values()))
-            db.session.rollback()  # Završavamo čitanje započeto pre ručnog unosa.
-            if db.session.scalar(upit.with_for_update()) is not None:
-                raise ClickException("Administrator već postoji.")
             if not sacuvaj_nalog(podaci, lozinka, "ADMINISTRATOR"):
                 raise ClickException(ZAUZET_EMAIL)
-        except (SQLAlchemyError, ValueError):
+        except ValueError as greska:
+            db.session.rollback()
+            raise ClickException(str(greska)) from None
+        except SQLAlchemyError:
             db.session.rollback()
             raise ClickException("Proverite vezu, bazu i dozvole za upis.") from None
         print("Administratorski nalog je uspešno kreiran.")
@@ -105,14 +102,12 @@ def create_app(testiranje=False):
         if "sqlalchemy" not in app.extensions:
             raise ClickException(app.config["DB_GRESKA"])
         try:
-            kreiraj_tabele(RAZVOJNA)
+            kreiraj_tabele(TESTNA if testiranje else RAZVOJNA)
         except ValueError as greska:
             raise ClickException(str(greska)) from None
-        except SQLAlchemyError as greska:
-            uzrok = getattr(greska, "orig", None)
-            kod = uzrok.args[0] if uzrok and uzrok.args and isinstance(uzrok.args[0], int) else "?"
-            raise ClickException(f"MariaDB ({kod}). Proverite server, nalog i tabele prema README.md.") from None
-        print(f"Provereno je {len(db.metadata.tables)} tabela u bazi {RAZVOJNA}.")
+        except SQLAlchemyError:
+            raise ClickException("Proverite SQLite bazu i dozvole za upis.") from None
+        print(f"Provereno je {len(db.metadata.tables)} tabela u bazi {TESTNA if testiranje else RAZVOJNA}.")
 
     @app.errorhandler(CSRFError)
     def neispravan_token(greska):

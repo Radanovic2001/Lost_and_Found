@@ -1,12 +1,13 @@
 import hmac
 import json
+import sqlite3
 
 from flask import (Blueprint, abort, current_app, flash, g, redirect, render_template,
                    request, url_for)
 from sqlalchemy.exc import IntegrityError
 
 from models import Podudarnost, Prijava, Zahtev, db
-from routes.autentifikacija import proveri_pristup
+from routes.autentifikacija import proveri_pristup, zapocni_promenu
 from routes.prijave import (KATEGORIJE, TIPOVI, javne_prijave, podeli, pozitivan_broj,
                             primeni_filtere, procitaj_filtere)
 
@@ -65,17 +66,13 @@ def kandidati(prijava_id):
                            greske=greske, stranice=stranice), 422 if greske else 200
 
 
-def zakljucaj_prijave(a, b):
-    # Redosled zavisi od broja prijave, bez obzira na to ko je prijavio gubitak.
-    redovi = {}
-    for broj in sorted((a, b)):
-        upit = db.select(Prijava).where(Prijava.prijava_id == broj).with_for_update()
-        p = db.session.scalar(upit.execution_options(populate_existing=True))
-        if p is None:
-            db.session.rollback()
-            abort(404)
-        redovi[broj] = p
-    return redovi[a], redovi[b]
+def ucitaj_par(a, b):
+    prva = db.session.get(Prijava, a, populate_existing=True)
+    druga = db.session.get(Prijava, b, populate_existing=True)
+    if prva is None or druga is None:
+        db.session.rollback()
+        abort(404)
+    return prva, druga
 
 
 def proveri_par(unos, upis=False):
@@ -84,7 +81,8 @@ def proveri_par(unos, upis=False):
     if not a or not b or a == b:
         abort(400)
     if upis:
-        prva, druga = zakljucaj_prijave(a, b)
+        zapocni_promenu("ADMINISTRATOR")
+        prva, druga = ucitaj_par(a, b)
     else:
         prva = db.get_or_404(Prijava, a)
         druga = db.get_or_404(Prijava, b)
@@ -95,8 +93,6 @@ def proveri_par(unos, upis=False):
     if prva.tip_prijave == "PRONALAZAK":
         prva, druga = druga, prva
     upit = par(prva.prijava_id, druga.prijava_id)
-    if upis:
-        upit = upit.with_for_update()
     if db.session.scalar(upit) is not None:
         konflikt("Ova podudarnost je već evidentirana.")
     return prva, druga
@@ -139,7 +135,7 @@ def evidentiraj_podudarnost():
     try:
         db.session.commit()
     except IntegrityError as greska:
-        if greska.orig.args[0] == 1062:
+        if getattr(greska.orig, "sqlite_errorcode", None) == sqlite3.SQLITE_CONSTRAINT_UNIQUE:
             konflikt("Ova podudarnost je već evidentirana.")
         raise
     flash("Potencijalna podudarnost je evidentirana.", "uspeh")
@@ -206,22 +202,15 @@ def odbij_podudarnost(broj):
     odgovor = proveri_pristup("ADMINISTRATOR")
     if odgovor:
         return odgovor
-    veza = db.get_or_404(Podudarnost, broj)
     if request.method == "POST":
         if request.form.get("potvrda") != "da":
             abort(400)
-        a, b = veza.izgubljena_prijava_id, veza.pronadjena_prijava_id
-        zakljucaj_prijave(a, b)
-        upit = db.select(Podudarnost).where(Podudarnost.podudarnost_id == broj).with_for_update()
-        veza = db.session.scalar(upit.execution_options(populate_existing=True))
-        if not veza or (veza.izgubljena_prijava_id, veza.pronadjena_prijava_id) != (a, b):
-            konflikt("Par prijava se promenio.")
+        zapocni_promenu("ADMINISTRATOR")
+    veza = db.get_or_404(Podudarnost, broj, populate_existing=True)
     if veza.status_podudarnosti != "POTENCIJALNA":
         konflikt("Možete odbiti samo potencijalnu podudarnost.")
     zahtevi = db.select(Zahtev.zahtev_id).where(
         Zahtev.podudarnost_id == broj, Zahtev.status_zahteva != "ODBIJEN").limit(1)
-    if request.method == "POST":
-        zahtevi = zahtevi.with_for_update()
     if db.session.scalar(zahtevi) is not None:
         konflikt("Aktivan ili odobren zahtev sprečava odbijanje podudarnosti.")
     if request.method == "GET":

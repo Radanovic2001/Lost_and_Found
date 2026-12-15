@@ -2,6 +2,7 @@
 
 import re
 import secrets
+import sqlite3
 import time
 
 from flask import (Blueprint, abort, current_app, flash, g, redirect,
@@ -9,6 +10,7 @@ from flask import (Blueprint, abort, current_app, flash, g, redirect,
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from baza import zapocni_upis
 from models import Korisnik, db
 
 autentifikacija = Blueprint("autentifikacija", __name__)
@@ -59,19 +61,28 @@ def pronadji_korisnika(email):
 
 def sacuvaj_nalog(podaci, lozinka, uloga):
     """Vraća False samo za zauzetu adresu. Ostale greške obrađuje pozivalac."""
-    if pronadji_korisnika(podaci["email"]) is not None:
-        return False
+
     korisnik = Korisnik(ime=podaci["ime"], prezime=podaci["prezime"], email=podaci["email"],
                         telefon=re.sub(r"[ -]", "", podaci["telefon"]),
                         lozinka_hash=generate_password_hash(lozinka, method=METOD_HESIRANJA),
                         uloga=uloga)
+    zapocni_upis()
+    if uloga == "ADMINISTRATOR":
+        upit = db.select(Korisnik.korisnik_id).where(Korisnik.uloga == "ADMINISTRATOR")
+        if db.session.scalar(upit) is not None:
+            db.session.rollback()
+            raise ValueError("Administrator već postoji.")
+    if pronadji_korisnika(podaci["email"]) is not None:
+        db.session.rollback()
+        return False
     db.session.add(korisnik)
     try:
         db.session.commit()
     except IntegrityError as greska:
         db.session.rollback()
         # Druga registracija je mogla da zauzme adresu između provere i upisa.
-        if greska.orig.args[:1] == (1062,) and pronadji_korisnika(podaci["email"]) is not None:
+        if (getattr(greska.orig, "sqlite_errorcode", None) == sqlite3.SQLITE_CONSTRAINT_UNIQUE
+                and pronadji_korisnika(podaci["email"]) is not None):
             return False
         raise
     return True
@@ -107,6 +118,16 @@ def preusmeri_na_panel():
     if g.korisnik.uloga == "KORISNIK":
         return redirect(url_for("paneli.korisnicki_panel"), code=303)
     abort(403)
+
+
+def zapocni_promenu(uloga):
+    broj = g.korisnik.korisnik_id
+    zapocni_upis()
+    g.korisnik = db.session.get(Korisnik, broj, populate_existing=True)
+    if g.korisnik is None or g.korisnik.uloga != uloga:
+        g.korisnik = None
+        db.session.rollback()
+        abort(403)
 
 
 def proveri_pristup(uloga):

@@ -1,4 +1,3 @@
-import os
 import re
 import secrets
 import time
@@ -15,8 +14,6 @@ PRETRAGA = "/prijave/pretraga"
 class ProbniPodaci(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        if not os.getenv("DB_TEST_NAME"):
-            raise unittest.SkipTest("Potrebna je lost_and_found_test.")
         cls.app = create_app(testiranje=True)
         cls.app.secret_key = secrets.token_hex(32)
         with cls.app.app_context():

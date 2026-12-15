@@ -11,7 +11,7 @@ from app import create_app
 
 class TestAplikacije(unittest.TestCase):
     def setUp(self):
-        self.app = create_app()
+        self.app = create_app(testiranje=True)
         self.app.config["TESTING"] = True
         self.client = self.app.test_client()
 
@@ -61,15 +61,15 @@ class TestAplikacije(unittest.TestCase):
     def test_tajni_kljuc(self):
         with patch.dict(os.environ):
             os.environ.pop("SECRET_KEY", None)
-            self.assertIsNone(create_app().secret_key)
+            self.assertIsNone(create_app(testiranje=True).secret_key)
             kljuc = secrets.token_hex(32)
             os.environ["SECRET_KEY"] = kljuc
-            self.assertEqual(create_app().secret_key, kljuc)
+            self.assertEqual(create_app(testiranje=True).secret_key, kljuc)
 
 
 class TestCSRF(unittest.TestCase):
     def setUp(self):
-        app = create_app()
+        app = create_app(testiranje=True)
         app.config.update(TESTING=True, SECRET_KEY=secrets.token_hex(32))
         self.client = app.test_client()
 

@@ -1,0 +1,182 @@
+# Odbrana faza 0–5
+
+Dodatno pogledati [SQLite i transakcije](migracija-sqlite.md).
+
+### models.py i značenje veza
+
+Svaka klasa predstavlja tabelu, objekat jedan red. `__tablename__` čuva dogovoreno ime. `db.Column` određuje tip, dužinu i ograničenja svakog [atributa](docs/relacioni-model.md). Integer je ceo broj, String ograničen tekst, Text duži opis, Date datum, DateTime datum sa vremenom, a Boolean logička vrednost. `nullable=False` zabranjuje NULL, ali prazne tekstove treba posebno proveravati. `default=datetime.now` prosleđuje funkciju koju ORM poziva pri unosu, a `onupdate` ažurira vreme pri promeni odluke preko ORM-a. `server_default` baza primenjuje kada se kolona izostavi. Obe potvrde počinju od nule.
+
+`__table_args__` objedinjuje opcije tabele i ograničenja. Funkcija `dozvoljeno` od unapred definisanog imena kolone i liste oznaka pravi CHECK. U nju se ne prosleđuju korisnički unosi. Oznake se u SQLite porede tačno, uključujući razmake. Za tri logička polja CHECK ograničava vrednosti na 0 i 1.
+
+| Klasa | Kako objasniti vezu i ključ |
+|---|---|
+| Korisnik | Jedan identifikator za obe uloge. Jedinstveni email sprečava dva naloga sa istom adresom. |
+| Prijava | korisnik_id označava podnosioca. Tip razlikuje gubitak i pronalazak. |
+| Podudarnost | foreign_keys određuje kojom se od dve kolone stiže do odgovarajuće prijave. UniqueConstraint zabranjuje ponavljanje para, ali dozvoljava svaku prijavu u drugim parovima. korisnik_id je administrator. |
+| Zahtev | Preko podudarnosti i prijave gubitka dolazimo do podnosioca. Administrator može biti NULL dok ne preuzme zahtev. Ista podudarnost može imati istoriju zahteva. |
+| Dokaz | Svaki dokaz pripada jednom zahtevu. Više dokaza može imati isti zahtev_id. |
+| Spor | Povezuje zahtev sa administratorom. Rešenje je opciono do rešavanja. |
+| Saglasnost | Oba strana ključa čine jedan primarni ključ. Promena odluke ažurira red. Izostanak reda znači da učesnik nije odlučio. |
+| Primopredaja | Jedinstven zahtev_id dozvoljava najviše jednu predaju. Administrator se preuzima iz zahteva u budućem procesu. Dogovor i datum završetka mogu biti prazni. |
+
+`db.ForeignKey` postavlja ograničenje u bazi. `db.relationship` omogućava čitanje povezanog objekta bez dodatne kolone. Od primopredaje preko zahteva i podudarnosti dolazimo do prijave gubitka, a zatim do korisnika. Bez kaskadnog brisanja baza odbija brisanje prijave na koju upućuje podudarnost.
+
+**Granica odgovornosti.** Baza čuva ključeve, obaveznost, jedinstvenost i dozvoljene vrednosti. Uloge povezanih korisnika, poređenje tipova i vlasnika dve prijave, vremenske uslove, broj aktivnih zahteva i sporova, dokaze, prelaze statusa i saglasnosti proveravaće buduće poslovne funkcije u transakcijama. Sam strani ključ ne dokazuje da je korisnik administrator.
+
+### Rute i očekivani odgovori
+
+| Metoda i putanja | Funkcija | Ishod |
+|---|---|---|
+| GET / | pocetna | Javna početna stranica sa navigacijom prema prijavljenom korisniku |
+| GET i POST /registracija | registracija | Obrazac, greške uz polja ili 303 ka prijavljivanju |
+| GET i POST /prijavljivanje | prijavljivanje | Obrazac, zajednička poruka o grešci ili 303 ka odgovarajućoj tabli |
+| POST /odjavljivanje | odjavljivanje | Čišćenje sesije i 303 ka početnoj stranici. GET vraća 405 |
+| GET /korisnik | korisnicki_panel | Samo KORISNIK |
+| GET /administrator | administratorski_panel | Samo ADMINISTRATOR |
+
+### app.py – redosled obrade
+
+1. `create_app(testiranje=False)` koristi razvojnu bazu. U testovima se prosleđuje True pre poziva `db.init_app`. Ovaj izbor određuje SQLAlchemy vezu. Naknadna promena `TESTING` ne menja već izabranu bazu. `app` je instanca Flask aplikacije. Blueprint objekti `main`, `autentifikacija` i `paneli` grupišu funkcije po zadatku. Dve nove grupe koriste postojeći objekat `db`.
+2. `app.config.update` čita `SECRET_KEY` iz okruženja i postavlja trajanje potpisanog kolačića pomoću `timedelta(minutes=60)`. `HTTPONLY` ograničava pristup kolačiću iz skripti, a `SAMESITE=Lax` ograničava slanje u zahtevima sa drugih sajtova. Za lokalni HTTP kolačić nema zahtev Secure. Pre javnog korišćenja potrebno je uvesti HTTPS i Secure. Potpis štiti integritet sadržaja. Sadržaj je čitljiv, pa u sesiju ne stavljamo kontakt, lozinku, heš ili ulogu.
+3. `before_request` poziva `ucitaj_korisnika` pre obrade rute i pre Flask-WTF provere. Tako se i za POST bez ključa na rutama autentifikacije može vratiti 503 bez pokušaja generisanja tokena. Uz ispravnu konfiguraciju `CSRFProtect` proverava skriveno polje `csrf_token` u sesiji pošiljaoca. Nedostajući, tuđi ili izmenjen token vraća 400 pre promene podataka.
+4. `zabranjen_pristup(greska)` vraća šablon 403. `usluga_nedostupna(greska)` obrađuje i eksplicitni 503 i SQLAlchemy izuzetke. Prvo uklanja korisnika iz tekućeg prikaza, pa zajedničko zaglavlje neće generisati token odjave. Za grešku SQLAlchemy radi rollback. U odgovoru nema internih poruka drajvera. Parametar `greska` prosleđuje Flask.
+5. `privatni_odgovor(odgovor)` je funkcija posle obrade zahteva. Postavlja `Cache-Control: no-store` na dinamičke odgovore i vraća isti HTTP odgovor. Statički resursi mogu da se keširaju.
+
+### routes/autentifikacija.py – validacija i upis
+
+- `ispravan_email(email)` deli adresu na `lokalni`, razdvojnik koji zanemarujemo kao `_` i `domen`. Odbija adresu preko 150 znakova, lokalni deo izvan 1–64, početnu, završnu ili dvostruku tačku. `re.fullmatch` poredi ceo tekst sa obrascem. Lokalni deo dozvoljava uobičajene ASCII znakove, a domen tačkama odvojene segmente bez crtice na krajevima i završni slovni deo. Funkcija vraća logičku vrednost. Ovo je ograničena provera formata, bez provere postojanja sandučeta.
+- `ispravan_telefon(telefon)` proverava najviše 30 znakova, opcioni početni + i grupe cifara odvojene pojedinačnim razmakom ili crticom. `re.sub` u promenljivoj `cifre` ostavlja samo cifre za proveru dužine 8–15. Pri upisu uklanjamo samo razmake i crtice, pa početni + ili nula ostaju.
+- `validiraj_registraciju(podaci, lozinka, potvrda)` vraća rečnik `greske`. Petlja za svako `polje` čita `vrednost` imena i prezimena i proverava 1–50 znakova sa slovima, razmakom, crticom ili apostrofom između delova. Zatim proverava email, telefon i obe vrednosti lozinke. Prazan rečnik znači da se unos može obraditi.
+- **Obe uloge koriste lozinku od 10 do 30 znakova, uključujući granice.** Nema obaveznih kombinacija slova, brojeva ili simbola. Vrednost samo od razmaka se odbija. `strip()` služi za proveru praznog sadržaja. Pri poređenju i heširanju svi uneseni razmaci ostaju. Potvrda se nikada ne upisuje. HTML koristi required, minlength i maxlength. Server ponavlja provere nezavisno od pregledača.
+- `pronadji_korisnika(email)` sastavlja `db.select(Korisnik).where(Korisnik.email == email)`. Parametar upita je normalizovana adresa. `db.session.scalar` vraća objekat ili None. SQLAlchemy odvojeno prosleđuje vrednost parametra. Jedinstvenost čuva baza sa svojom kolacijom.
+- `sacuvaj_nalog(podaci, lozinka, uloga)` vraća False za zauzetu adresu. U suprotnom pravi objekat `korisnik` od imenovanih polja. Uloga dolazi iz funkcije koja poziva upis. `generate_password_hash` formira heš sa nasumičnom soli i parametrima algoritma. `db.session.add` prijavljuje red za upis, a `commit` šalje INSERT, dodeljuje primarni ključ i potvrđuje transakciju. True znači uspeh.
+- Kod `IntegrityError` radi se rollback pre novog čitanja. Samo SQLITE_CONSTRAINT_UNIQUE uz naknadno pronađenu istu adresu vraća False. Tako pokrivamo slučaj kada drugi zahtev zauzme adresu posle prve provere. Ostali izuzeci se prosleđuju obradi greške. Ponovljeni rollback bez aktivne transakcije ne menja već potvrđene redove.
+- `registracija()` prikazuje prazan obrazac za GET. Za POST čita samo četiri dozvoljena profilna polja pomoću `request.form.get`. Podrazumevani prazan tekst omogućava prijavu propuštenog polja. `podaci` zadržava vrednosti za ponovni prikaz, a `lozinka` i potvrda ostaju van tog rečnika. Server zadaje KORISNIK čak i uz podmetnute parametre. Ako je adresa zauzeta koristi poruku `ZAUZET_EMAIL`. Posle uspeha `flash` priprema jednokratnu poruku i 303 zahteva novi GET, čime osvežavanje stranice ne ponavlja registraciju.
+
+### Heširanje lozinki i greška pri pokretanju
+
+U `routes/autentifikacija.py` konstanta `METOD_HESIRANJA` ima vrednost `pbkdf2:sha256:600000`. Argument `method` izričito bira PBKDF2 sa SHA-256 i 600.000 iteracija. Isti metod koriste probni heš za nepoznatu adresu, zajednička funkcija `sacuvaj_nalog` za korisnika i administratora i probni nalozi u testovima modela. Werkzeug za svaki novi heš generiše nasumičnu so. Testovi proveravaju oznaku metoda i broj iteracija na sva tri mesta u aplikaciji.
+
+Pri učitavanju modula raniji podrazumevani scrypt mogao je da prekine pokretanje porukom `ValueError: [common libcrypto routines] malloc failure`. U lokalnom okruženju greška je ponovljena uz ograničenu memoriju probnog procesa. Sa PBKDF2 pod istim ograničenjem aplikacija se pokrenula. 
+
+`check_password_hash` čita metod, parametre i so iz sačuvane vrednosti. Postojeći heševi se ne menjaju automatski. Raniji scrypt nalog i dalje zahteva dovoljno memorije za proveru pomoću scrypt-a. Promena metode za nove naloge ne pretvara postojeće heševe u PBKDF2.
+
+### Identitet, sesija i provera uloga
+
+- `prijavljivanje()` na GET prikazuje prazan obrazac. POST koristi `email` očišćen od okolnih razmaka i pretvoren u mala slova. Posle provere formata i dužine lozinke traži `korisnik`. Promenljiva `hes` sadrži sačuvani heš ili `PROBNI_HES` napravljen pri učitavanju modula od slučajne vrednosti. Time se i za nepoznatu adresu obavlja provera sličnog trajanja. `check_password_hash` proverava lozinku. Uslov zahteva i stvarnog korisnika. `greska` je ista za pogrešnu lozinku i nepoznatu adresu.
+- Pri uspehu `session.clear()` uklanja stari sadržaj, `session.permanent` omogućava vremensko ograničenje, a `korisnik_id` i `aktivnost` čuvaju identifikator i vreme u sekundama. `g.korisnik` postoji samo u kontekstu tekućeg zahteva. Za sledeći obrazac generiše se token nove sesije.
+- Pre obrade rute `ucitaj_korisnika()` postavlja prazan identitet i preskače statičke fajlove. `current_app` predstavlja aktivnu aplikaciju. Ako nedostaje ključ ili SQLAlchemy, rute naloga i panela vraćaju 503, a javna početna ostaje dostupna. Odjava može da ukloni sesiju bez čitanja korisnika. Kada nema identifikatora `sifra` u sesiji, GET obrasca proverava dostupnost konekcije. Ako je od poslednje aktivnosti prošlo najmanje 3.600 sekundi, funkcija briše sesiju. Inače `db.session.get(Korisnik, sifra)` učitava nalog po primarnom ključu. Ako je nalog uklonjen, sesija se briše.
+- Posle CSRF provere i provere ovlašćenja Flask poziva `privatni_odgovor(odgovor)` kroz `after_request`. Promenljiva `uspeh` označava odgovor 2xx ili preusmeravanje 303 koje koristimo posle uspešnog POST zahteva. Za GET ili POST na poznatoj dinamičkoj ruti, uz učitanog korisnika i identifikator u sesiji, tada se u `session["aktivnost"]` upisuje tekuće vreme u sekundama. Ovo važi i za prvu uspešnu prijavu. Odjava briše identitet pa se vreme ne upisuje ponovo. `SESSION_REFRESH_EACH_REQUEST=False` sprečava automatsko produžavanje pri svakom zahtevu.
+- Primer za odbranu. Ako je poslednji uspešan zahtev bio u 10.00, dozvoljen POST u 10.59 pomera istek na 11.59. Ako su u 10.59 stigli samo pogrešan CSRF token (400), zabranjen pristup (403), nepoznata ruta (404), pogrešna metoda (405) ili zahtev za CSS, prijava ističe u 11.00. Kucanje bez slanja zahteva takođe ne obnavlja sesiju.
+- `preusmeri_na_panel()` bira rutu iz trenutne uloge za upravo prijavljenog korisnika ili korisnika koji ponovo otvori registraciju ili prijavljivanje. `url_for` gradi internu adresu. Nepoznata uloga izaziva 403.
+- `proveri_pristup(uloga)` gostu vraća preusmeravanje uz poruku, za različitu ulogu prekida obradu sa `abort(403)`, a za dozvoljen pristup nema poseban odgovor. U `routes/paneli.py` funkcije `korisnicki_panel()` i `administratorski_panel()` vraćaju dobijeni `odgovor` ako postoji. Tek po uspešnoj proveri pozivaju `render_template`. Parametri URL-a i obrasca ne određuju ovlašćenja.
+- `odjavljivanje()` posle CSRF provere briše sesiju, postavlja poruku o odjavi i šalje 303 ka javnoj početnoj stranici. Ponovni pristup privatnoj stranici zahteva prijavu.
+
+### Prvi administrator, prikaz i primer za odbranu
+
+`kreiraj_administratora()` u app.py koristi Click koji već dolazi uz Flask. Komanda prvo proverava SQLAlchemy i stvarnu konekciju funkcijom `proveri_vezu`. Očekivana baza se bira prema parametru fabrike aplikacije. `upit` bira samo identifikator reda sa ulogom ADMINISTRATOR. Postojanje takvog reda prekida unos. Petlja čita četiri polja, a `prompt` sa `hide_input=True` skriva lozinku i potvrdu. `greske` iz iste validacije se spajaju u poruku. Posle unosa sacuvaj_nalog ponavlja proveru prvog administratora pod BEGIN IMMEDIATE. Zauzeta adresa nikada se ne pretvara u administratorski nalog. `ClickException` javlja neuspeh u terminalu bez prikazivanja SQL detalja.
+
+U base.html grananje prema `g.korisnik` i ulozi bira veze i POST obrazac za odjavu. `vrsta` i `poruka` dolaze iz jednokratnih poruka. Jinja2 podrazumevano štiti HTML prikaz unetog teksta. U registraciji `polje`, `naziv`, `tip`, `unos` i `duzina` određuju ime, oznaku, HTML tip, automatsko popunjavanje i maksimalnu dužinu. Greške su povezane sa poljima preko aria-describedby. Na tablama `naslov`, `stavke`, `stavka` i `loop.index` grade numerisane kartice. CSS koristi mrežu za kolone, fleksibilan raspored navigacije i medijske upite za uske ekrane. Kartice „U pripremi“ su informativne. Samo administrator ima predviđeno pokretanje sporova. On prati primopredaju, a dogovor i potvrda pripadaju korisnicima.
+
+**Primer za usmenu odbranu.** Ana registruje izmišljeni nalog. Neispravna potvrda ostavlja kontaktna polja u obrascu bez upisa i bez prikaza lozinki. Sa ispravnom potvrdom nastaje jedan red KORISNIK. Posle prijave pregledač dobija potpisanu sesiju. Zahtev za /korisnik čita Anin red i vraća 200. Direktan zahtev za /administrator vraća 403. Posle odjave ili isteka sesije zahtev za tablu vodi na prijavljivanje.
+
+### Tok zahteva i funkcije za odbranu
+
+`app.py` registruje Blueprint `prijave`. U `routes/autentifikacija.py` funkcija `ucitaj_korisnika` obuhvata i ovu grupu proverom konfiguracije. Identitet dolazi iz sesije i baze. Flask-WTF proverava token pre POST rute (400 za neispravan token). `proveri_pristup` vraća preusmeravanje gostu ili prekida obradu za pogrešnu ulogu. Uspešne rute koriste postojeću obnovu aktivnosti. Neuspešni odgovori je ne produžavaju.
+
+| Putanja i metoda | Funkcija u routes/prijave.py i rezultat |
+| --- | --- |
+| GET, POST /prijave/gubitak | prijavi_gubitak prosleđuje GUBITAK funkciji kreiraj_prijavu |
+| GET, POST /prijave/pronalazak | prijavi_pronalazak prosleđuje PRONALAZAK istoj funkciji |
+| GET /prijave/moje | moje_prijave filtrira po identifikatoru prijavljenog korisnika |
+| GET /administrator/prijave | sve_prijave prikazuje sve zapise samo administratoru |
+| GET /prijave/42 | detalji_prijave učitava primer broja 42 za vlasnika ili administratora |
+| GET, POST /prijave/42/izmena | izmeni_prijavu poziva promeni_prijavu sa brisanje=False |
+| GET, POST /prijave/42/brisanje | obrisi_prijavu poziva istu funkciju sa brisanje=True |
+
+**Unos.** GET prikazuje obrazac. Kod nove prijave `tip` bira ruta, a datum je današnji po lokalnom satu servera. POST poziva `procitaj_obrazac()`. Rečnik `podaci` sadrži samo pet dozvoljenih polja. `greske` povezuje ime polja sa porukom. Petlja uklanja spoljne razmake, ujednačava prelome reda i proverava uključive granice. Naziv ima 3–150 znakova, mesto 2–200, opis 10–2.000. Prve dve gornje granice prate VARCHAR, a poslednja je ograničenje obrasca za TEXT. Kategorija mora biti iz liste KATEGORIJE čije stavke staju u VARCHAR(100). Metoda date.fromisoformat proverava kalendar, a poređenje sa isoformat zahteva oblik GGGG-MM-DD. Datum je od 01.01.1000. do danas. Neispravan unos vraća obrazac sa porukama i statusom 422.
+
+**Kreiranje.** `kreiraj_prijavu(tip)` formira objekat `nova`. Izraz `**podaci` raspakuje proverena polja u imenovane argumente modela. Vlasnik je prijavljeni korisnik. Model dodaje vreme evidentiranja, a baza broj i status AKTIVNA. Poziv add priprema unos, commit ga potvrđuje. Posle poruke sledi 303 na detalje, tako da osvežavanje ponavlja GET.
+
+**Čitanje.** `podudarnosti(broj)` sastavlja upit po oba strana ključa povezana uslovom ILI. Od Faze 5 jedan dodatni upit sa EXISTS izdvaja brojeve povezanih prijava na trenutnoj stranici. Šablon proverava pripadnost skupu `povezane` bez posebnog upita za svaku karticu. Administratorski upit koristi joinedload da zajedno učita prijavu i podnosioca. Oba pregleda sortiraju opadajuće po vremenu evidentiranja, pa po broju kod jednakog vremena.
+
+**Izmena i brisanje.** `ucitaj_prijavu(broj, osvezi)` vraća objekat `p` i logičku vrednost `dozvoljeno`. Za nepostojeći broj sledi 404, za tuđu prijavu običnog korisnika 403. Administrator može da čita detalje. Rute za upis prethodno zahtevaju ulogu KORISNIK. GET otvara obrazac bez zaključavanja. U `promeni_prijavu` promenljiva `upis` je tačna za POST. Tada BEGIN IMMEDIATE rezerviše pravo upisa do završetka transakcije. Posle provere vlasnika i aktivnog statusa drugi upit traži prvu vezu po bilo kom ključu. Dovoljna je jedna, uključujući odbijenu. PODUDARNOST je jedina direktna zavisnost prijave u sadašnjem modelu. Ostale poslovne veze prolaze kroz nju.
+
+Ako je Ana otvorila obrazac pre evidentiranja podudarnosti, novi POST čita trenutno stanje pod zaključavanjem. Kada veza već postoji, rollback oslobađa zaključavanje i detalji objašnjavaju zabranu uz 409. Ako je promena dozvoljena, izmena dodeljuje samo pet proverenih vrednosti. Brisanje zahteva dugme koje šalje potvrda=da. Delete fizički uklanja samo tu prijavu pri commit-u. Neispravan unos ili izostanak potvrde oslobađa zaključavanje uz rollback i vraća 422. Postojeći rukovalac SQLAlchemyError u app.py poništava neuspešan upis i vraća 503. Prekinut zahtev bez potvrde završava se uklanjanjem sesije baze i oslobađanjem zaključavanja.
+
+
+
+**Prikaz.** Funkcija `oznake` preko context_processor daje šablonima rečnike tipova i statusa. U templates/prijave zajednički obrazac koristi unete vrednosti ili objekat prijave. Lista koristi grananje po ulozi i for/else za prazan pregled. Detalji prikazuju broj, opis i datume. Zaseban šablon potvrde štiti od slučajnog brisanja. Jinja automatski prikazuje korisnički unos kao tekst. Veze u base.html i panelima zavise od uloge. CSS na užem ekranu slaže polja i ćelije tabele jedno ispod drugog.
+
+### Rute i tok izvršavanja
+
+| Metoda i putanja | Funkcija i rezultat |
+| --- | --- |
+| GET /prijave/pretraga | pretraga_prijava prikazuje aktivne prijave korisniku |
+| GET /administrator/prijave | sve_prijave omogućava administratoru filtriranje svih statusa |
+| GET /administrator/prijave/42/kandidati | kandidati polazi od aktivne prijave broj 42 |
+| GET /administrator/podudarnosti/poredjenje?prva=42&druga=57 | poredjenje_prijava prikazuje obe prijave i potpis |
+| POST /administrator/podudarnosti/kreiranje | evidentiraj_podudarnost čuva dozvoljeni par |
+| GET /administrator/podudarnosti | sve_podudarnosti prikazuje sve parove |
+| GET /administrator/podudarnosti/11 | admin_detalji prikazuje oba predmeta sa opisima |
+| GET i POST /administrator/podudarnosti/11/odbijanje | odbij_podudarnost traži potvrdu pa obrađuje odluku |
+| GET /podudarnosti/moje | moje_podudarnosti prikazuje korisnikove parove svih statusa |
+| GET /podudarnosti/11 | detalji_podudarnosti prikazuje ograničene podatke učesniku |
+
+Brojevi u tabeli su primeri. U app.py je registrovan Blueprint podudarnosti, a u routes/autentifikacija.py obuhvaćen je postojećom proverom konfiguracije. Pre ulaska u POST rutu Flask-WTF proverava token. Funkcija proveri_pristup proverava ulogu na serveru. Gost se na GET preusmerava na prijavljivanje, a pogrešna uloga dobija 403. Uspešna promena završava se porukom i odgovorom 303. Neuspešni zahtevi ne obnavljaju aktivnost. Neispravan CSRF dobija 400, nedostupna baza 503.
+
+### Pretraga, prikaz i granice privatnosti
+
+U routes/prijave.py funkcija `procitaj_filtere` čita samo dozvoljene GET parametre. Rečnik `f` čuva vrednosti za obrazac i linkove. Lista `greske` zaustavlja pretragu uz 422. Parametar admin dozvoljava status, a kandidat izostavlja tip i status zato što ih server određuje iz polazne prijave. Funkcija `pozitivan_broj` vraća ceo broj u opsegu 1–2147483647 ili None. Kod pretrage broja uklanja se najviše jedan početni znak #. Naziv je ograničen na 150, a mesto na 200 znakova. Datumi moraju biti ispravni, od 01.01.1000. do danas i hronološki uređeni.
+
+`primeni_filtere(upit, f, javno)` dodaje po jedan WHERE uslov za svaki popunjen filter. Svi moraju važiti zajedno. Broj, kategorija, tip i status traže se tačno. Naziv i mesto koriste instr nad normalizovanim tekstom. Znakovi % i _ se traže doslovno. Granice datuma uključuju oba kraja. SQLAlchemy prosleđuje vrednosti kao parametre. Rezultati su sortirani po datumu prijave pa po broju, opadajuće. Podudarnosti se sortiraju po broju jer nemaju datum.
+
+`podeli` proverava parametar strana i poziva db.paginate. Stavke tekuće stranice su u items, ukupan broj u total. Neispravan format broja strane daje 400, nepostojeća naredna stranica 404. Prva može biti prazna. Kartice imaju do 12 stavki, administratorski spiskovi po 15. Šablon delovi/paginacija.html koristi iter_pages za brojeve i čuva odobrene filtere i argumente putanje. U delovi/filteri_prijava.html novi GET obrazac ne prenosi staru stranicu.
+
+Korisnička pretraga prvo bira samo brojeve aktivnih prijava. `javne_prijave` za te brojeve ili za parove učesnika čita samo broj, tip, kategoriju, datum događaja, naziv i mesto. Rečnik po broju omogućava spajanje sa parovima bez pojedinačnog upita za svaku karticu. Isti ograničeni prikaz važi i za sopstveni predmet na tim stranicama. Privatni detalji su i dalje dostupni vlasniku iz njegovih prijava. Email, telefon, opis, ime i identifikator drugog korisnika nisu deo javnih rezultata.
+
+`javni_tekst` u SQL CASE vraća NULL za sumnjiva polja. REGEXP prepoznaje @, uobičajene adrese sajtova i nizove sa najmanje šest cifara čak i sa separatorima. instr uz EXISTS proverava i puno ime podnosioca u oba redosleda. `javna_kategorija` nepoznate kategorije svrstava u Ostalo. Isti izrazi se primenjuju **pre brojanja i paginacije** u WHERE uslovima. Zato skriveni deo naziva ili mesta ne utiče na pogotke. Opis i identitet nemaju korisnički filter. U obrascu prijave Python re odbija očigledne kontakte u nazivu i mestu, a SQL zaštita pokriva i ranije zapise.
+
+Ovo je ograničena provera slobodnog teksta. Nadimci, sama imena, privatne adrese, drugačije napisani kontakti i informacije podeljene između polja mogu ostati prepoznatljivi. Dugački brojevi modela mogu biti sakriveni i kada su bezazleni. Ne unosite poverljive podatke ni u pretragu jer GET parametri ostaju u adresi i istoriji pregledača. Kod velikog broja prijava pretraga dela teksta i regularni izrazi mogu biti sporiji.
+
+### Podudarnosti i potpis poređenja
+
+U routes/podudarnosti.py `oznake` prosleđuje šablonima srpske nazive. `moje_veze` izdvaja brojeve prijava prijavljenog korisnika. Uslov OR proverava oba strana ključa para. Funkcija `broj_potencijalnih` koristi COUNT samo za POTENCIJALNA. U routes/paneli.py korisnicki_panel poziva je pri otvaranju table. Nema periodičnog osvežavanja ni slanja poruka.
+
+`pregled(admin, broj)` koristi ulogu koju bira sama ruta. Kada broj nedostaje, dobija se lista. Kada postoji, uslov se dodaje istom upitu pa je tuđa veza korisniku jednako nedostupna kao nepostojeća (404). Administrator koristi joinedload za obe prijave. Korisniku se prosleđuju ograničene vrednosti iz javne_prijave, a skup moje služi za označavanje sopstvene strane. Šablon par.html se koristi i za poređenje i za detalje. Samo administratorski prikaz čita opise. CSS slaže predmete jedan ispod drugog na uskim ekranima.
+
+`par(gubitak, pronalazak)` sastavlja upit po tačnoj kombinaciji ključeva. Funkcija `kandidati` koristi NOT EXISTS da isključi svaki raniji par, čak i odbijen. Uzima aktivne prijave suprotnog tipa drugog korisnika. Kategorija je početni filter. Prazna vrednost ga uklanja. Administrator sam procenjuje sličnost, a redosled datuma služi za upozorenje.
+
+`proveri_par(unos, upis)` čita dva različita pozitivna broja iz URL-a ili obrasca. Pri pregledu ih učitava bez zaključavanja. Pri upisu poziva zapocni_promenu pa ucitaj_par. Proverava aktivnost, različite tipove i različite vlasnike, prvo vraća gubitak pa pronalazak i odbija duplikat. Jedna prijava može učestvovati u više različitih parova.
+
+`potpis_poredjenja` uređuje svih deset atributa svake prijave istim redom i pretvara datume u ISO tekst. JSON precizno razdvaja vrednosti i uključuje oznaku namene i broj prijavljenog administratora. encode pretvara tekst u bajtove. HMAC-SHA256 iz postojećeg SECRET_KEY i tih bajtova pravi potpis. U skrivenom polju šalje se samo potpis uz brojeve para i zaseban CSRF token. Server ponavlja računanje nad ponovo pročitanim prijavama i poredi potpise funkcijom compare_digest. Izmena opisa, vlasnika, datuma ili identifikatora čini prethodno poređenje nevažećim. Potpis ne šifruje podatke i ne predstavlja saglasnost ili potvrdu vlasništva. Ako su sve vrednosti vraćene na prvobitne, potpis ne otkriva međukorake.
+
+`evidentiraj_podudarnost` uzima administratora iz g.korisnik. Baza dodeljuje početni status. Postojeći jedinstveni ključ ostaje poslednja provera duplikata. Greška SQLITE_CONSTRAINT_UNIQUE i poslovni konflikti pozivaju `konflikt` koji radi rollback i vraća šablon errors/409.html sa objašnjenjem. Druge greške baze obrađuje postojeći rukovalac SQLAlchemyError. `odbij_podudarnost` na GET prikazuje upozorenje. Na POST proverava potvrdu, ponovo čita par pod BEGIN IMMEDIATE i proverava da nijedan povezani zahtev nema status različit od ODBIJEN. Menja samo status veze. Model nema poseban datum, razlog odbijanja ili polje za drugog administratora.
+
+
+
+## Evidencija korišćenja veštačke inteligencije
+
+Istorijski pregled pre prelaska na SQLite. Aktuelno uputstvo je u README.md.
+
+U Fazi 5 AI asistent je pripremio pretragu i paginaciju, ograničeni prikaz podataka, administratorsko poređenje i evidentiranje parova, odbijanje, korisnički brojač i prikaz podudarnosti. Dopunio je dokumentaciju za odbranu i nastavak rada i izvršio 109 testova. U Chrome-u je pregledao devet prikaza na širinama 1280, 390 i 320 px koristeći izmišljene podatke u šablonima. Članovi tima treba da pregledaju kod, posebno pravila privatnosti, transakcije i prelaze statusa.
+
+U Fazi 4 AI asistent je pripremio rute i šablone prijava, povezao table, dopunio stilove, testove i vodič za odbranu. Izvršio je 65 testova i pregledao šest prikaza sa izmišljenim podacima u Chrome-u na širinama 1280, 390 i 320 px. Tim treba da pregleda izmene i ponovi ručni scenario.
+
+U završnoj doradi Faze 3 AI asistent je premestio obnovu sesije u obradu odgovora, dodao tri testa aktivnosti i proverio broj ranijih scrypt heševa agregatnim upitom u razvojnoj bazi samo za čitanje.
+
+Pri doradi Faze 3 AI asistent je ispitao grešku alokacije memorije, ujednačio heširanje pomoću PBKDF2-SHA256 i dopunio postojeće testove za proveru oznake metoda.
+
+U Fazi 3 AI asistent je implementirao registraciju, prijavljivanje, odjavljivanje, autorizaciju, lokalnu administratorsku komandu, kontrolne table i testove. Na namenskoj testnoj bazi prošlo je 49 testova. U Chrome-u su pregledani renderovani šabloni sa probnim identitetima i ispravljen je raspored na uskim ekranima.
+
+Pri završnoj doradi Faze 2 AI asistent je izdvojio modul `baza.py`, precizirao proveru SQL režima, dopunio testove i uputstvo za XAMPP i proverio oba režima na izolovanim instancama.
+
+Pri naknadnoj dijagnostici AI asistent je reprodukovao greške pokretanja iz CMD-a, ispravio obradu nepotpune konfiguracije, dopunio testove i proverio kreiranje tabela na izdvojenim lokalnim instancama MariaDB.
+
+U Fazi 2 AI asistent je pripremio osam modela, konfiguraciju i inicijalizaciju baze, testove i vodič za odbranu. Prošlo je 12 postojećih i šest novih provera bez servera. Grupa TestMariaDB je preskočena zbog nedostupne testne konfiguracije. Potrebna je provera na lokalnoj MariaDB bazi pre potvrde završetka faze.
+
+U fazi 0 AI asistent je uporedio ER dijagram sa dokumentacijom i izdvojio otvorena pitanja. Tim je pregledao izmene i odobrio pravila A–F uz preciziranja. Asistent je uneo odluke i proverio usklađenost dokumenata.
+
+U fazi 1 AI asistent je pripremio Flask aplikaciju, šablone, stilove i uputstvo za pokretanje. Napisao je i izvršio devet testova. Članovi tima treba da pregledaju kod i samostalno provere pokretanje i testove.
+
+Tokom revizije faza 0 i 1 asistent je uskladio dokumentaciju sa smernicama tima, pripremio plan MariaDB veze, uključio Flask-WTF, dodao tri CSRF testa i proverio rute. Ova evidencija je osnova za zaseban AI statement prema šablonu fakulteta pri konačnoj predaji. Oba člana treba da razumeju sav predati kod.

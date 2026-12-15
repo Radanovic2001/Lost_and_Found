@@ -1,4 +1,5 @@
 import os
+import sqlite3
 import re
 import secrets
 import time
@@ -29,8 +30,7 @@ def token(klijent, putanja):
 
 class TestBezBaze(unittest.TestCase):
     def setUp(self):
-        with patch.dict(os.environ, dict(DB_USER="proba", DB_PASSWORD=uuid4().hex,
-                                         DB_TEST_NAME=TESTNA), clear=True):
+        with patch.dict(os.environ, clear=True):
             self.app = create_app(testiranje=True)
         self.klijent = self.app.test_client()
 
@@ -45,7 +45,8 @@ class TestBezBaze(unittest.TestCase):
 
     def test_bez_podesavanja_baze(self):
         with patch.dict(os.environ, {"SECRET_KEY": secrets.token_hex(32)}, clear=True):
-            klijent = create_app().test_client()
+            with patch("baza.proveri_putanju", side_effect=ValueError("Neispravna putanja")):
+                klijent = create_app().test_client()
             self.assertEqual(klijent.get("/prijavljivanje").status_code, 503)
             self.assertEqual(klijent.get("/").status_code, 200)
 
@@ -81,15 +82,14 @@ class TestBezBaze(unittest.TestCase):
                 self.assertEqual(set(greske), {"lozinka"} if n in (9, 31) else set())
 
     def test_izolacija(self):
-        with patch.dict(os.environ, DB_TEST_NAME="lost_and_found"):
+        with patch("baza.proveri_putanju", side_effect=ValueError("Pogrešna putanja")):
             with self.assertRaises(ValueError):
                 create_app(testiranje=True)
 
 
 class TestAktivnosti(unittest.TestCase):
     def setUp(self):
-        with patch.dict(os.environ, dict(DB_USER="proba", DB_PASSWORD=uuid4().hex,
-                                         DB_TEST_NAME=TESTNA, SECRET_KEY=secrets.token_hex(32)), clear=True):
+        with patch.dict(os.environ, dict(SECRET_KEY=secrets.token_hex(32)), clear=True):
             app = create_app(testiranje=True)
 
         # Probna ruta postoji samo u ovoj testnoj aplikaciji i ne upisuje podatke.
@@ -104,7 +104,7 @@ class TestAktivnosti(unittest.TestCase):
         citanje = patch.object(db.session, "get", return_value=self.osoba)
         citanje.start()
         self.addCleanup(citanje.stop)
-        # Testovi trajanja sesije ostaju nezavisni od MariaDB.
+        # Testovi trajanja sesije ostaju nezavisni od baze.
         brojac = patch("routes.paneli.broj_potencijalnih", return_value=0)
         brojac.start()
         self.addCleanup(brojac.stop)
@@ -158,8 +158,6 @@ class TestAktivnosti(unittest.TestCase):
 class TestAutentifikacije(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        if not os.getenv("DB_TEST_NAME"):
-            raise unittest.SkipTest("Potrebna je lost_and_found_test.")
         cls.app = create_app(testiranje=True)
         cls.app.secret_key = secrets.token_hex(32)
         with cls.app.app_context():
@@ -254,8 +252,10 @@ class TestAutentifikacije(unittest.TestCase):
                     self.klijent = self.app.test_client()
 
     def test_rollback_i_druga_greska(self):
-        for kod in (1048, 1062):
-            greska = IntegrityError(None, None, Exception(kod))
+        for kod in (sqlite3.SQLITE_CONSTRAINT_NOTNULL, sqlite3.SQLITE_CONSTRAINT_UNIQUE):
+            uzrok = sqlite3.IntegrityError()
+            uzrok.sqlite_errorcode = kod
+            greska = IntegrityError(None, None, uzrok)
             with patch.object(db.session, "commit", side_effect=greska):
                 odgovor = self.posalji("/registracija", self.unos)
                 self.assertEqual(odgovor.status_code, 503)

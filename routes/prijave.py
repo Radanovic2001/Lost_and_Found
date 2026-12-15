@@ -3,8 +3,9 @@ from datetime import date
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
+from baza import normalizuj
 from models import Korisnik, Podudarnost, Prijava, db
-from routes.autentifikacija import proveri_pristup
+from routes.autentifikacija import proveri_pristup, zapocni_promenu
 
 prijave = Blueprint("prijave", __name__)
 
@@ -23,8 +24,8 @@ def oznake():
     return dict(tipovi=TIPOVI, statusi=STATUSI)
 
 
-# Isti obrazac u Pythonu i MariaDB. Proveravamo i brojeve razdvojene znacima.
-KONTAKT = r"@|https?://|www[.]|([0-9][^0-9]*){6}|[+][0-9]|[a-z0-9-]+[.](rs|com|org|net)([^a-z]|$)"
+# Isti obrazac u Pythonu i SQLite. Proveravamo i brojeve razdvojene znacima.
+KONTAKT = r"@|https?://|www[.]|(\d\D*){6}|[+][0-9]|[a-z0-9-]+[.](rs|com|org|net)([^a-z]|$)"
 
 
 def procitaj_obrazac():
@@ -38,7 +39,7 @@ def procitaj_obrazac():
             greske[polje] = f"Unesite od {minimum} do {maksimum} znakova."
 
     for polje in ("naziv_predmeta", "mesto_dogadjaja"):
-        if re.search(KONTAKT, podaci[polje], re.I):
+        if re.search(KONTAKT, podaci[polje], re.I) or re.search(KONTAKT, normalizuj(podaci[polje])):
             greske[polje] = "Izostavite kontakt podatke, linkove i dugačke brojeve."
     podaci["vrsta_predmeta"] = request.form.get("vrsta_predmeta", "").strip()
     if podaci["vrsta_predmeta"] not in KATEGORIJE:
@@ -75,6 +76,7 @@ def kreiraj_prijavu(tip):
     if request.method == "POST":
         podaci, greske = procitaj_obrazac()
         if not greske:
+            zapocni_promenu("KORISNIK")
             nova = Prijava(korisnik_id=g.korisnik.korisnik_id, tip_prijave=tip, **podaci)
             db.session.add(nova)
             db.session.commit()
@@ -121,14 +123,15 @@ def podeli(upit, velicina):
 
 def javni_tekst(kolona):
     # NULL se ne može pogoditi pretragom dela skrivenog naziva ili mesta.
-    ime = db.func.concat(Korisnik.ime, " ", Korisnik.prezime)
-    prezime = db.func.concat(Korisnik.prezime, " ", Korisnik.ime)
+    tekst = db.func.normalizuj(kolona)
+    ime = db.func.normalizuj(Korisnik.ime + " " + Korisnik.prezime)
+    prezime = db.func.normalizuj(Korisnik.prezime + " " + Korisnik.ime)
     potpis = db.select(Korisnik.korisnik_id).where(
         Korisnik.korisnik_id == Prijava.korisnik_id,
-        db.or_(db.func.locate(ime, kolona) > 0, db.func.locate(prezime, kolona) > 0)
+        db.or_(db.func.instr(tekst, ime) > 0, db.func.instr(tekst, prezime) > 0)
     ).exists()
-    return db.case((db.or_(db.func.lower(kolona).regexp_match(KONTAKT), potpis), None),
-                   else_=kolona)
+    skriveno = db.or_(tekst.regexp_match(KONTAKT), kolona.regexp_match(KONTAKT), potpis)
+    return db.case((skriveno, None), else_=kolona)
 
 
 def javna_kategorija():
@@ -181,7 +184,7 @@ def primeni_filtere(upit, f, javno=False):
         if f[ime]:
             if javno:
                 kolona = javni_tekst(kolona)
-            upit = upit.where(kolona.contains(f[ime], autoescape=True))
+            upit = upit.where(db.func.instr(db.func.normalizuj(kolona), normalizuj(f[ime])) > 0)
     if f.get("tip"):
         upit = upit.where(Prijava.tip_prijave == f["tip"])
     if f.get("status"):
@@ -226,13 +229,11 @@ def sve_prijave():
                            stranice=stranice), 422 if greske else 200
 
 
-def ucitaj_prijavu(broj, zakljucaj=False):
+def ucitaj_prijavu(broj, osvezi=False):
     upit = db.select(Prijava).where(Prijava.prijava_id == broj)
     veze = podudarnosti(broj).limit(1)
-    if zakljucaj:
-        # Obe provere čitaju trenutno stanje, čak i kad je sesija ranije čitala korisnika.
-        upit = upit.with_for_update().execution_options(populate_existing=True)
-        veze = veze.with_for_update()
+    if osvezi:
+        upit = upit.execution_options(populate_existing=True)
     p = db.session.scalar(upit)
     if p is None:
         abort(404)
@@ -268,7 +269,9 @@ def promeni_prijavu(prijava_id, brisanje):
     if odgovor:
         return odgovor
     upis = request.method == "POST"
-    p, dozvoljeno = ucitaj_prijavu(prijava_id, zakljucaj=upis)
+    if upis:
+        zapocni_promenu("KORISNIK")
+    p, dozvoljeno = ucitaj_prijavu(prijava_id, osvezi=upis)
     if not dozvoljeno:
         db.session.rollback()
         return render_template("prijave/detalji.html", p=p, dozvoljeno=False), 409

@@ -8,7 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from baza import TESTNA, proveri_vezu
 from models import Korisnik, Podudarnost, Prijava, Zahtev, db
-from routes.podudarnosti import zakljucaj_prijave
+from routes.podudarnosti import ucitaj_par
 from routes.prijave import ucitaj_prijavu
 from test_pretraga import ProbniPodaci
 
@@ -250,14 +250,17 @@ class TestPodudarnosti(ProbniPodaci):
             g.korisnik = db.session.get(Korisnik, self.ana)
             a = db.session.get(Prijava, self.a)
             b = db.session.get(Prijava, self.b)
+            # Oslobodi čitanje, ali zadrži stare objekte u memoriji.
+            db.session().expire_on_commit = False
+            db.session.commit()
             with self.app.app_context():
                 proveri_vezu(db.session.connection(), TESTNA)
                 for broj in (self.a, self.b):
                     db.session.get(Prijava, broj).naziv_predmeta = "Izmenjeno"
                 db.session.commit()
-            ucitaj_prijavu(self.a, zakljucaj=True)
+            ucitaj_prijavu(self.a, osvezi=True)
             self.assertEqual(a.naziv_predmeta, "Izmenjeno")
-            zakljucaj_prijave(self.b, self.a)
+            ucitaj_par(self.b, self.a)
             self.assertEqual(b.naziv_predmeta, "Izmenjeno")
             db.session.rollback()
 
@@ -273,15 +276,15 @@ class TestPodudarnosti(ProbniPodaci):
 
         def pre_sql(veza, kursor, sql, parametri, kontekst, vise):
             ime = current_thread().name
-            if ime == "drugi" and "FOR UPDATE" in sql.upper() and not pokusaj.is_set():
-                konekcije[ime] = veza.connection.driver_connection.thread_id()
+            if ime == "drugi" and "BEGIN IMMEDIATE" in sql.upper() and not pokusaj.is_set():
+                konekcije[ime] = veza.connection.driver_connection
                 if istek:
-                    kursor.execute("SET SESSION innodb_lock_wait_timeout = 1")
+                    kursor.execute("PRAGMA busy_timeout = 350")
                 pokusaj.set()
 
         def posle_sql(veza, kursor, sql, parametri, kontekst, vise):
             if current_thread().name == "prvi" and sql.upper().startswith(("INSERT", "DELETE", "UPDATE")):
-                konekcije["prvi"] = veza.connection.driver_connection.thread_id()
+                konekcije["prvi"] = veza.connection.driver_connection
                 upisano.set()
                 self.assertTrue(pusti.wait(12))
                 if ponisti:
@@ -301,7 +304,7 @@ class TestPodudarnosti(ProbniPodaci):
                     self.assertTrue(upisano.wait(5))
                     drugi_odgovor = niti.submit(zahtev, "drugi", drugi)
                     self.assertTrue(pokusaj.wait(5))
-                    self.assertNotEqual(konekcije["prvi"], konekcije["drugi"])
+                    self.assertIsNot(konekcije["prvi"], konekcije["drugi"])
                     if istek:
                         self.assertEqual(drugi_odgovor.result(timeout=7), 503)
                     else:

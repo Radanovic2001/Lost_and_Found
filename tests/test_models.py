@@ -1,21 +1,22 @@
 import os
+import sqlite3
 import re
 import unittest
 from datetime import date, datetime
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 from uuid import uuid4
 
 from sqlalchemy import text
-from sqlalchemy.dialects import mysql
-from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
+from sqlalchemy.dialects import sqlite
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import configure_mappers
 from sqlalchemy.schema import CreateTable
 from werkzeug.security import generate_password_hash
 
 from app import create_app
 from routes.autentifikacija import METOD_HESIRANJA
-from baza import TESTNA, adresa_baze, kreiraj_tabele, proveri_vezu
+from baza import RAZVOJNA, TESTNA, proveri_putanju, kreiraj_tabele, proveri_vezu
 from models import (db, Korisnik, Prijava, Podudarnost, Zahtev, Dokaz, Spor,
                     Saglasnost, Primopredaja)
 
@@ -35,7 +36,7 @@ class TestModelaBezServera(unittest.TestCase):
             self.assertEqual([r[0] for r in redovi[1:]], list(tabela.columns.keys()))
             for naziv, tip, pravila in redovi[1:]:
                 kolona = tabela.c[naziv]
-                self.assertEqual(str(kolona.type), tip.replace("STRING", "VARCHAR"))
+                self.assertEqual(str(kolona.type).split(" COLLATE")[0], tip.replace("STRING", "VARCHAR"))
                 self.assertEqual(kolona.primary_key, "PK" in pravila)
                 self.assertEqual(kolona.nullable, "PK" not in pravila and "NOT NULL" not in pravila)
                 self.assertEqual(bool(kolona.unique), "UNIQUE" in pravila)
@@ -44,81 +45,67 @@ class TestModelaBezServera(unittest.TestCase):
                     self.assertIn(f"{naziv} → {fk.target_fullname}", odeljak)
                     self.assertIsNone(fk.ondelete)
 
-    def test_mariadb_sql(self):
+    def test_sqlite_sql(self):
         configure_mappers()
-        sql = "\n".join(str(CreateTable(t).compile(dialect=mysql.dialect()))
+        sql = "\n".join(str(CreateTable(t).compile(dialect=sqlite.dialect()))
                         for t in db.metadata.sorted_tables)
-        self.assertEqual(sql.count("CHECK ("), 10)
+        self.assertEqual(sql.count("CHECK ("), 10 + sum(isinstance(k.type, (db.String, db.Date, db.DateTime))
+                                                       for t in db.metadata.tables.values() for k in t.columns))
         self.assertEqual(sql.count("BINARY "), 7)
-        self.assertEqual(sql.count("ENGINE=InnoDB"), 8)
+        self.assertEqual(sql.count("AUTOINCREMENT"), 7)
+        self.assertEqual(sql.count("CREATE TABLE"), 8)
         self.assertIn("UNIQUE (izgubljena_prijava_id, pronadjena_prijava_id)", sql)
         self.assertIn("PRIMARY KEY (zahtev_id, korisnik_id)", sql)
 
     def test_izolacija(self):
-        with patch.dict(os.environ, {"DB_USER": "proba", "DB_PASSWORD": uuid4().hex,
-                                    "DB_NAME": "lost_and_found"}, clear=True):
-            for naziv in ("", "lost_and_found", "druga"):
-                os.environ["DB_TEST_NAME"] = naziv
+        app = create_app(testiranje=True)
+        with app.app_context():
+            self.assertEqual(Path(db.engine.url.database), proveri_putanju(app.instance_path, TESTNA))
+            self.assertNotEqual(Path(db.engine.url.database), proveri_putanju(app.instance_path, RAZVOJNA))
+            for naziv in ("", "druga.db", "../" + RAZVOJNA):
                 with self.assertRaises(ValueError):
-                    adresa_baze(True)
-            os.environ["DB_TEST_NAME"] = TESTNA
-            self.assertEqual(adresa_baze(True).database, TESTNA)
-            self.assertNotEqual(adresa_baze(False).database, TESTNA)
+                    proveri_putanju(app.instance_path, naziv)
 
     def test_bez_konfiguracije(self):
         with patch.dict(os.environ, clear=True):
-            app = create_app()
+            app = create_app(testiranje=True)
             self.assertEqual(app.test_client().get("/").status_code, 200)
             rezultat = app.test_cli_runner().invoke(args=["init-db"])
-            self.assertNotEqual(rezultat.exit_code, 0)
-            self.assertIn("Podesite", rezultat.output)
+            self.assertEqual(rezultat.exit_code, 0, rezultat.output)
+            self.assertIn(TESTNA, rezultat.output)
 
-    def test_nepotpuna_cmd_konfiguracija(self):
-        with patch.dict(os.environ, {"DB_USER": "proba", "DB_NAME": "lost_and_found"}, clear=True):
+    def test_nedostupna_putanja(self):
+        with patch("baza.proveri_putanju", side_effect=OSError("Zabranjeno")):
             app = create_app()
             self.assertEqual(app.test_client().get("/").status_code, 200)
             rezultat = app.test_cli_runner().invoke(args=["init-db"])
             self.assertNotEqual(rezultat.exit_code, 0)
-            self.assertIn("DB_PASSWORD", rezultat.output)
-            os.environ["DB_ALLOW_EMPTY_PASSWORD"] = "1"
-            self.assertEqual(adresa_baze(False).password, "")
+            self.assertIn("putanju", rezultat.output)
+            with self.assertRaises(OSError):
+                create_app(testiranje=True)
 
     def test_zastita_pre_kreiranja(self):
-        veza = Mock()
-        veza.engine.url.port = 3306
-        red = [TESTNA, "10.4.32-MariaDB", 3306, "utf8mb4", "utf8mb4_unicode_ci",
-               "utf8mb4", 1, 1, "STRICT_TRANS_TABLES"]
-        veza.execute.return_value.one.return_value = red
-        proveri_vezu(veza, TESTNA)
-        for indeks, pogresno in enumerate(["lost_and_found", "MySQL", 3307, "latin1",
-                                           "utf8mb4_general_ci", "latin1", 0, 0, ""]):
-            odgovor = red.copy()
-            odgovor[indeks] = pogresno
-            veza.execute.return_value.one.return_value = odgovor
-            with self.subTest(indeks=indeks), self.assertRaises(ValueError):
+        with create_app(testiranje=True).app_context(), db.engine.connect() as veza:
+            proveri_vezu(veza, TESTNA)
+            with self.assertRaises(ValueError):
+                proveri_vezu(veza, RAZVOJNA)
+            veza.rollback()
+            veza.connection.driver_connection.execute("PRAGMA foreign_keys=OFF")
+            with self.assertRaises(ValueError):
                 proveri_vezu(veza, TESTNA)
 
-    def test_strogi_sql_rezim(self):
-        veza = Mock()
-        veza.engine.url.port = 3306
-        podaci = [TESTNA, "10.4.32-MariaDB", 3306, "utf8mb4", "utf8mb4_unicode_ci",
-                  "utf8mb4", 1, 1]
-        for rezimi in ("STRICT_ALL_TABLES", "NO_ZERO_DATE, STRICT_TRANS_TABLES,ANSI_QUOTES"):
-            with self.subTest(rezimi=rezimi):
-                veza.execute.return_value.one.return_value = podaci + [rezimi]
-                proveri_vezu(veza, TESTNA)
-        for rezimi in ("NO_ZERO_DATE", "STRICT_", "STRICT_ALL_TABLES_X", "XSTRICT_TRANS_TABLES"):
-            with self.subTest(rezimi=rezimi), self.assertRaisesRegex(ValueError, "STRICT_TRANS_TABLES"):
-                veza.execute.return_value.one.return_value = podaci + [rezimi]
+    def test_stroga_ogranicenja(self):
+        with create_app(testiranje=True).app_context(), db.engine.connect() as veza:
+            proveri_vezu(veza, TESTNA)
+            veza.exec_driver_sql("PRAGMA ignore_check_constraints=ON")
+            with self.assertRaises(ValueError):
                 proveri_vezu(veza, TESTNA)
 
     def test_pogresna_ciljna_baza(self):
-        with patch.dict(os.environ, {"DB_USER": "proba", "DB_PASSWORD": uuid4().hex,
-                                    "DB_NAME": "lost_and_found"}, clear=True):
-            with create_app().app_context(), patch.object(db, "create_all") as kreiranje:
-                with self.assertRaises(ValueError):
-                    kreiraj_tabele(TESTNA)
-                kreiranje.assert_not_called()
+        with create_app(testiranje=True).app_context(), patch.object(db.metadata, "create_all") as kreiranje:
+            with self.assertRaises(ValueError):
+                kreiraj_tabele(RAZVOJNA)
+            kreiranje.assert_not_called()
 
 
 def korisnik(uloga="KORISNIK"):
@@ -133,19 +120,14 @@ def prijava(osoba, tip):
                    mesto_dogadjaja="Čitaonica", datum_dogadjaja=date.today())
 
 
-class TestMariaDB(unittest.TestCase):
+class TestSQLiteModeli(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        if not os.getenv("DB_TEST_NAME"):
-            raise unittest.SkipTest("Za MariaDB podesite DB_TEST_NAME=lost_and_found_test prema README.md.")
         app = create_app(testiranje=True)
         kontekst = app.app_context()
         kontekst.push()
         cls.addClassCleanup(kontekst.pop)
-        try:
-            kreiraj_tabele(TESTNA)
-        except OperationalError as greska:
-            raise RuntimeError(f"Proverite testnu bazu i dozvole. MariaDB kod {greska.orig.args[0]}") from None
+        kreiraj_tabele(TESTNA)
 
     def setUp(self):
         self.addCleanup(db.session.remove)
@@ -198,11 +180,10 @@ class TestMariaDB(unittest.TestCase):
         self.assertIs(db.session.scalar(upit), prvi)
 
     def test_neispravni_unosi(self):
-        # Proveravamo kod servera jer PyMySQL prijavljuje CHECK kao OperationalError.
         for polje, vrednost, kod in [
-            ("ime", None, 1048), ("ime", "A" * 51, 1406),
-            ("uloga", "korisnik", 4025), ("uloga", "KORISNIK ", 4025),
-            ("uloga", "GOST", 4025)
+            ("ime", None, sqlite3.SQLITE_CONSTRAINT_NOTNULL), ("ime", "A" * 51, sqlite3.SQLITE_CONSTRAINT_CHECK),
+            ("uloga", "korisnik", sqlite3.SQLITE_CONSTRAINT_CHECK), ("uloga", "KORISNIK ", sqlite3.SQLITE_CONSTRAINT_CHECK),
+            ("uloga", "GOST", sqlite3.SQLITE_CONSTRAINT_CHECK)
         ]:
             with self.subTest(polje=polje, vrednost=vrednost):
                 osoba = korisnik()
@@ -211,7 +192,7 @@ class TestMariaDB(unittest.TestCase):
                     with db.session.begin_nested():
                         db.session.add(osoba)
                         db.session.flush()
-                self.assertEqual(greska.exception.orig.args[0], kod)
+                self.assertEqual(greska.exception.orig.sqlite_errorcode, kod)
 
         for zapis in [Dokaz(zahtev_id=-1, vrsta_dokaza="Opis", opis_dokaza="Džep"),
                       Prijava(korisnik_id=-1, tip_prijave="GUBITAK", vrsta_predmeta="Torba",
@@ -309,12 +290,12 @@ class TestMariaDB(unittest.TestCase):
                 db.session.delete(gubitak)
                 db.session.flush()
 
-        # Direktan SQL proverava MariaDB čak i kada bi ORM ranije odbio vrednost.
+        # Direktan SQL proverava SQLite čak i kada bi ORM ranije odbio vrednost.
         with self.assertRaises(IntegrityError) as greska:
             with db.session.begin_nested():
                 db.session.execute(text("INSERT INTO SAGLASNOST SELECT * FROM SAGLASNOST WHERE zahtev_id=:id"),
                                    {"id": zahtev.zahtev_id})
-        self.assertEqual(greska.exception.orig.args[0], 1062)
+        self.assertEqual(greska.exception.orig.sqlite_errorcode, sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY)
         for naredba in [
             "UPDATE SAGLASNOST SET saglasnost_za_kontakt=2 WHERE zahtev_id=:id",
             "UPDATE PRIMOPREDAJA SET potvrda_vlasnika=-1 WHERE zahtev_id=:id",
@@ -331,4 +312,4 @@ class TestMariaDB(unittest.TestCase):
                     with db.session.begin_nested():
                         db.session.execute(text(naredba), {"id": zahtev.zahtev_id,
                                            "prijava": gubitak.prijava_id, "par": par.podudarnost_id})
-                self.assertEqual(greska.exception.orig.args[0], 4025)
+                self.assertEqual(greska.exception.orig.sqlite_errorcode, sqlite3.SQLITE_CONSTRAINT_CHECK)

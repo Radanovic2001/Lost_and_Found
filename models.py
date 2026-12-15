@@ -4,17 +4,13 @@ from flask_sqlalchemy import SQLAlchemy
 
 db = SQLAlchemy()
 
-OPCIJE = {
-    "mysql_engine": "InnoDB",
-    "mysql_charset": "utf8mb4",
-    "mysql_collate": "utf8mb4_unicode_ci",
-}
+OPCIJE = {"sqlite_autoincrement": True}
 
 
 def dozvoljeno(kolona, vrednosti):
-    # BINARY razlikuje velika i mala slova i završne razmake uprkos kolaciji baze.
+    # BINARY razlikuje velika i mala slova i završne razmake u tehničkim oznakama.
     lista = ", ".join(f"'{vrednost}'" for vrednost in vrednosti)
-    return db.CheckConstraint(f"BINARY {kolona} IN ({lista})", name=f"ck_{kolona}")
+    return db.CheckConstraint(f"{kolona} COLLATE BINARY IN ({lista})", name=f"ck_{kolona}")
 
 
 class Korisnik(db.Model):
@@ -24,7 +20,7 @@ class Korisnik(db.Model):
     korisnik_id = db.Column(db.Integer, primary_key=True)
     ime = db.Column(db.String(50), nullable=False)
     prezime = db.Column(db.String(50), nullable=False)
-    email = db.Column(db.String(150), nullable=False, unique=True)
+    email = db.Column(db.String(150, collation="NOCASE"), nullable=False, unique=True)
     telefon = db.Column(db.String(30), nullable=False)
     lozinka_hash = db.Column(db.String(255), nullable=False)
     uloga = db.Column(db.String(20), nullable=False, server_default="KORISNIK")
@@ -123,7 +119,6 @@ class Saglasnost(db.Model):
     __tablename__ = "SAGLASNOST"
     __table_args__ = (
         db.CheckConstraint("saglasnost_za_kontakt IN (0, 1)", name="ck_saglasnost"),
-        OPCIJE,
     )
 
     zahtev_id = db.Column(db.Integer, db.ForeignKey("ZAHTEV.zahtev_id"), primary_key=True)
@@ -156,3 +151,28 @@ class Primopredaja(db.Model):
 
     zahtev = db.relationship("Zahtev")
     administrator = db.relationship("Korisnik")
+
+
+# SQLite sam ne sprovodi dužine VARCHAR kolona. Granice čitamo iz modela.
+for tabela in db.metadata.tables.values():
+    for kolona in tabela.columns:
+        ime = kolona.name
+        tip = kolona.type
+        if isinstance(tip, db.String):
+            uslov = f"typeof({ime}) = 'text' AND instr({ime}, char(0)) = 0"
+            if tip.length:
+                uslov += f" AND length({ime}) <= {tip.length}"
+        elif isinstance(tip, (db.Date, db.DateTime)):
+            dan = f"substr({ime}, 1, 10)"
+            uslov = (f"{dan} >= '1000-01-01' AND date({dan}, '+0 days') IS {dan}")
+            if isinstance(tip, db.DateTime):
+                uslov += (f" AND length({ime}) IN (19, 26)"
+                          f" AND datetime(substr({ime}, 1, 19), '+0 seconds') IS substr({ime}, 1, 19)"
+                          f" AND (length({ime}) = 19 OR substr({ime}, 20) GLOB '.[0-9][0-9][0-9][0-9][0-9][0-9]')")
+            else:
+                uslov += f" AND length({ime}) = 10"
+        else:
+            continue
+        if kolona.nullable:
+            uslov = f"{ime} IS NULL OR ({uslov})"
+        tabela.append_constraint(db.CheckConstraint(uslov, name=f"ck_{tabela.name}_{ime}"))
