@@ -8,13 +8,10 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-    <header>
+    <header class="zaglavlje">
         <div class="okvir traka">
-            <a class="logo" href="{{ url_for('main.pocetna') }}">
-                <img src="{{ url_for('static', filename='images/logo.svg') }}" width="38" height="38" alt="">
-                Lost &amp; Found
-            </a>
-            <nav aria-label="Glavna navigacija"{% if not g.korisnik %} class="gost"{% endif %}>
+            <a class="logo" href="{{ url_for('main.pocetna') }}">Lost &amp; Found</a>
+            <nav class="navigacija{% if not g.korisnik %} gost{% endif %}" aria-label="Glavna navigacija">
                 <a href="{{ url_for('main.pocetna') }}">Početna</a>
                 {% if g.korisnik %}
                     {% if g.korisnik.uloga == "ADMINISTRATOR" %}
@@ -33,8 +30,8 @@
                     </form>
                 {% else %}
                 <a href="{{ url_for('main.pocetna', _anchor='koraci') }}">Kako radi?</a>
-                <a href="{{ url_for('autentifikacija.prijavljivanje') }}">Prijavite se</a>
-                <a class="dugme" href="{{ url_for('autentifikacija.registracija') }}">Registrujte se</a>
+                <a href="{{ url_for('autentifikacija.prijavljivanje') }}">Prijava</a>
+                <a class="dugme" href="{{ url_for('autentifikacija.registracija') }}">Registracija</a>
                 {% endif %}
             </nav>
         </div>
@@ -45,6 +42,6 @@
         {% endfor %}
         {% block content %}{% endblock %}
     </main>
-    <footer class="okvir">Lost &amp; Found · Studentski projekat Ekonomskog fakulteta u Beogradu</footer>
+    <footer class="podnozje"><span>Lost &amp; Found</span></footer>
 </body>
 </html>

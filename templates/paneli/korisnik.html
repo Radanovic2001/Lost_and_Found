@@ -8,7 +8,7 @@
             <h1>Dobro došli, {{ g.korisnik.ime }}!</h1>
             <p>Vaša kontrolna tabla za izgubljene i pronađene predmete.</p>
         </div>
-        <img src="{{ url_for('static', filename='images/ilustracija.svg') }}" alt="">
+        <img src="{{ url_for('static', filename='images/ilustracija-bordo.svg') }}" alt="">
     </div>
     <div class="mreza-kartica">
         {% for naslov, stavke in [

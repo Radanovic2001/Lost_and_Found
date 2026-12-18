@@ -4,9 +4,9 @@
 <section class="pristup">
     <div class="prica">
         <span class="oznaka">Lost &amp; Found</span>
-        <h1>Lepo je videti<br>vas <span>ponovo.</span></h1>
-        <p>Prijavite se da biste pristupili svojoj kontrolnoj tabli.</p>
-        <img src="{{ url_for('static', filename='images/ilustracija.svg') }}" alt="">
+        <h1>Jedan korak bliže rešenju.</h1>
+        <p>Prijavite se da biste pregledali prijave, pratili podudarnosti i pomogli da se izgubljeni predmeti vrate svojim vlasnicima.</p>
+        <img src="{{ url_for('static', filename='images/ilustracija-bordo.svg') }}" alt="">
     </div>
     <form class="obrazac" method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

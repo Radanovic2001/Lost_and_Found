@@ -1,25 +1,86 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="uvod">
-    <div>
-        <h1>Izgubljeno?<br><span>Pronađeno.</span></h1>
-        <p>Izgubili ste ranac ili pronašli nečije ključeve? Lost &amp; Found povezuje vlasnike i pronalazače uz proveru vlasništva i zaštitu kontakata.</p>
-        {% if g.korisnik %}
-            <a class="dugme" href="{{ url_for('paneli.administratorski_panel' if g.korisnik.uloga == 'ADMINISTRATOR' else 'paneli.korisnicki_panel') }}">Kontrolna tabla →</a>
-        {% else %}
-            <a class="dugme" href="{{ url_for('autentifikacija.registracija') }}">Kreirajte nalog →</a>
-        {% endif %}
-        <a class="saznaj" href="#koraci">Kako funkcioniše ↓</a>
+<svg class="svg-ikone" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="ikona-dokument" viewBox="0 0 48 48"><path d="M12 5h17l9 9v29H12zM29 5v10h9M18 23h14M18 29h14M18 35h10"/></symbol>
+    <symbol id="ikona-novcanik" viewBox="0 0 48 48"><path d="M8 13h31v27H8a4 4 0 0 1-4-4V10a5 5 0 0 1 5-5h26v8M8 13a5 5 0 0 1-5-5M30 22h12v11H30a5 5 0 0 1 0-11zM33 27h.1"/></symbol>
+    <symbol id="ikona-kljuc" viewBox="0 0 48 48"><circle cx="16" cy="17" r="10"/><path d="m23 24 18 18M32 33l5-5M37 38l5-5"/></symbol>
+    <symbol id="ikona-telefon" viewBox="0 0 48 48"><rect x="12" y="4" width="24" height="40" rx="4"/><path d="M19 10h10M21 38h6"/></symbol>
+    <symbol id="ikona-racunar" viewBox="0 0 48 48"><rect x="7" y="7" width="34" height="26" rx="2"/><path d="M3 40h42l-4-7H7zM20 39h8"/></symbol>
+    <symbol id="ikona-elektronika" viewBox="0 0 48 48"><path d="M17 6v12M31 6v12M12 18h24v6a12 12 0 0 1-10 12v7h-8v-7a12 12 0 0 1-10-12v-6M24 36v7"/></symbol>
+    <symbol id="ikona-torba" viewBox="0 0 48 48"><path d="M6 17h36l-3 26H9zM17 17v-5a7 7 0 0 1 14 0v5M18 25v4M30 25v4"/></symbol>
+    <symbol id="ikona-odeca" viewBox="0 0 48 48"><path d="m16 7 8 5 8-5 11 8-6 9-5-3v21H16V21l-5 3-6-9zM16 8l8 9 8-9"/></symbol>
+    <symbol id="ikona-sat" viewBox="0 0 48 48"><path d="M18 4h12l2 9a15 15 0 0 1 0 22l-2 9H18l-2-9a15 15 0 0 1 0-22zM17 13h14M17 35h14"/><circle cx="24" cy="24" r="10"/><path d="M24 18v7l5 3"/></symbol>
+    <symbol id="ikona-naocare" viewBox="0 0 48 48"><path d="M4 19h5M39 19h5M22 20h4M4 19l3 13a8 8 0 0 0 15-1l2-11 2 11a8 8 0 0 0 15-1l3-12M7 20h13M28 20h13"/></symbol>
+    <symbol id="ikona-knjiga" viewBox="0 0 48 48"><path d="M24 12C18 6 10 6 4 8v32c8-2 14-1 20 5 6-6 12-7 20-5V8c-6-2-14-2-20 4v33M24 12v33"/></symbol>
+    <symbol id="ikona-sport" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20"/><path d="m24 14 9 6-3 11H18l-3-11zM15 20l-9-3M18 31l-5 9M30 31l5 9M33 20l9-3M24 14V4M24 14l-7-8M33 20l10 1M30 31l6 8M18 31l-6 8M15 20 5 21M24 14l7-8"/></symbol>
+    <symbol id="ikona-ostalo" viewBox="0 0 48 48"><circle cx="8" cy="24" r="2"/><circle cx="24" cy="24" r="2"/><circle cx="40" cy="24" r="2"/></symbol>
+    <symbol id="ikona-prijava" viewBox="0 0 48 48"><path d="M27 7H9a4 4 0 0 0-4 4v28a4 4 0 0 0 4 4h28a4 4 0 0 0 4-4V22M34 4l10 10M18 31l3-9L37 6l8 8-16 16-9 3z"/></symbol>
+    <symbol id="ikona-pretraga" viewBox="0 0 48 48"><circle cx="21" cy="21" r="15"/><path d="m32 32 12 12"/></symbol>
+    <symbol id="ikona-potvrda" viewBox="0 0 48 48"><path d="M24 4 42 11v13c0 11-8 17-18 21C14 41 6 35 6 24V11zM15 24l6 6 13-14"/></symbol>
+    <symbol id="ikona-primopredaja" viewBox="0 0 48 48"><path d="m4 18 9-10 9 5-6 7-5 8-7-5zM44 18 35 8l-9 5 6 7 5 8 7-5zM16 20l10 7a4 4 0 0 0 5-1l2-3-10-8M15 28l10 13a3 3 0 0 0 5-4l-6-8M20 34l4 6a3 3 0 0 0 5-3l-4-6M12 29l8 10a3 3 0 0 0 5-3"/></symbol>
+</svg>
+
+<section class="hero">
+    <div class="hero-sadrzaj">
+        <h1>Vratimo stvari onima kojima pripadaju.</h1>
+        <p class="hero-slogan">Ko traži, taj i nađe. Ko nađe, neka vrati.</p>
+        <p class="hero-opis">Izgubili ste nešto važno ili pronašli predmet koji pripada drugome? Lost &amp; Found povezuje vlasnike i pronalazače i pomaže da se izgubljene stvari vrate onima kojima pripadaju.</p>
+        <div class="hero-akcije">
+            {% if g.korisnik and g.korisnik.uloga == 'KORISNIK' %}
+                <a class="dugme" href="{{ url_for('prijave.prijavi_gubitak') }}">Izgubio sam predmet</a>
+                <a class="dugme dugme-svetlo" href="{{ url_for('prijave.prijavi_pronalazak') }}">Pronašao sam predmet</a>
+            {% elif g.korisnik %}
+                <a class="dugme" href="{{ url_for('paneli.administratorski_panel') }}">Izgubio sam predmet</a>
+                <a class="dugme dugme-svetlo" href="{{ url_for('paneli.administratorski_panel') }}">Pronašao sam predmet</a>
+            {% else %}
+                <a class="dugme" href="{{ url_for('autentifikacija.registracija') }}">Izgubio sam predmet</a>
+                <a class="dugme dugme-svetlo" href="{{ url_for('autentifikacija.registracija') }}">Pronašao sam predmet</a>
+            {% endif %}
+        </div>
     </div>
-    <img src="{{ url_for('static', filename='images/ilustracija.svg') }}" class="ilustracija" alt="">
 </section>
-<section id="koraci">
-    <h2>Kako funkcioniše Lost &amp; Found?</h2>
-    <p>U pripremi · Kako će izgledati povratak predmeta u tri koraka</p>
-    <ol>
-        <li><h3>Prijava predmeta</h3>Opišite predmet i navedite gde i kada ste ga izgubili ili pronašli.</li>
-        <li><h3>Provera vlasništva</h3>Administrator upoređuje prijave i proverava dokaze koje vlasnik dostavi uz zahtev.</li>
-        <li><h3>Primopredaja</h3>Posle odobrenja i obostrane saglasnosti razmenjujete kontakte, dogovarate susret i potvrđujete predaju.</li>
+
+<section class="namena sekcija" aria-labelledby="namena-naslov">
+    <h2 id="namena-naslov">Male stvari. Veliko značenje.</h2>
+    <p class="sekcija-uvod">Ključevi, novčanik, dokumenta, telefon ili predmet koji ima posebnu sentimentalnu vrednost. Ono što nekome deluje nevažno, drugome može značiti mnogo.</p>
+    <div class="namena-kartice">
+        <article class="namena-kartica">
+            <h3>Izgubili ste nešto?</h3>
+            <p>Prijavite gubitak, opišite svoj predmet i pratite potencijalne podudarnosti sa pronađenim predmetima.</p>
+        </article>
+        <article class="namena-kartica">
+            <h3>Pronašli ste nešto?</h3>
+            <p>Nekoliko minuta vašeg vremena može nekome ulepšati ceo dan. Prijavite pronalazak i pomozite vlasniku da dođe do svog predmeta.</p>
+        </article>
+    </div>
+</section>
+
+<section class="kategorije sekcija" aria-labelledby="kategorije-naslov">
+    <h2 id="kategorije-naslov">Šta možete prijaviti?</h2>
+    <ul class="kategorije-mreza">
+        <li><svg aria-hidden="true"><use href="#ikona-dokument"/></svg><span>Dokumenta</span></li>
+        <li><svg aria-hidden="true"><use href="#ikona-novcanik"/></svg><span>Novčanici</span></li>
+        <li><svg aria-hidden="true"><use href="#ikona-kljuc"/></svg><span>Ključevi</span></li>
+        <li><svg aria-hidden="true"><use href="#ikona-telefon"/></svg><span>Mobilni telefoni</span></li>
+        <li><svg aria-hidden="true"><use href="#ikona-racunar"/></svg><span>Računari i tableti</span></li>
+        <li><svg aria-hidden="true"><use href="#ikona-elektronika"/></svg><span>Elektronska oprema</span></li>
+        <li><svg aria-hidden="true"><use href="#ikona-torba"/></svg><span>Torbe i rančevi</span></li>
+        <li><svg aria-hidden="true"><use href="#ikona-odeca"/></svg><span>Odeća i obuća</span></li>
+        <li><svg aria-hidden="true"><use href="#ikona-sat"/></svg><span>Nakit i satovi</span></li>
+        <li><svg aria-hidden="true"><use href="#ikona-naocare"/></svg><span>Naočare</span></li>
+        <li><svg aria-hidden="true"><use href="#ikona-knjiga"/></svg><span>Knjige i školski pribor</span></li>
+        <li><svg aria-hidden="true"><use href="#ikona-sport"/></svg><span>Sportska oprema</span></li>
+        <li><svg aria-hidden="true"><use href="#ikona-ostalo"/></svg><span>Ostalo</span></li>
+    </ul>
+</section>
+
+<section id="koraci" class="proces sekcija" aria-labelledby="proces-naslov">
+    <h2 id="proces-naslov">Od izgubljenog do pronađenog</h2>
+    <p class="sekcija-uvod">Jednostavan proces koji pomaže da izgubljeni predmeti ponovo dođu do svojih vlasnika.</p>
+    <ol class="proces-mreza">
+        <li><svg aria-hidden="true"><use href="#ikona-prijava"/></svg><h3>Prijavite predmet</h3><p>Unesite osnovne podatke o predmetu, mestu i vremenu gubitka ili pronalaska.</p></li>
+        <li><svg aria-hidden="true"><use href="#ikona-potvrda"/></svg><h3>Potvrdite vlasništvo</h3><p>Administrator utvrđuje podudarnost i proverava dostavljene dokaze o vlasništvu.</p></li>
+        <li><svg aria-hidden="true"><use href="#ikona-primopredaja"/></svg><h3>Preuzmite predmet</h3><p>Nakon odobrenja i obostrane saglasnosti, dogovorite preuzimanje i potvrdite vraćanje predmeta.</p></li>
     </ol>
 </section>
 {% endblock %}
