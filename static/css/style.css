@@ -242,3 +242,28 @@ header .traka { flex-wrap: wrap; gap: 14px; }
     .par-prijava .profil { padding: 18px; }
     .pozdrav > div { min-width: 0; }
 }
+
+.vrsta-naloga { border: 0; margin: 18px 0; padding: 0; min-width: 0; }
+.vrsta-naloga legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
+.vrsta-naloga input[type="radio"] { position: absolute; opacity: 0; width: 1px; }
+.vrsta-naloga input + label {
+    display: inline-block;
+    width: 48%;
+    padding: 12px 2px;
+    text-align: center;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: 600;
+}
+.vrsta-naloga #admin + label { float: right; }
+.vrsta-naloga input:checked + label { background: #eff6ff; border-color: #1d4ed8; color: #1d4ed8; }
+.vrsta-naloga input:focus-visible + label { outline: 3px solid #b45309; outline-offset: 2px; }
+.vrsta-naloga input:disabled + label { color: #64748b; cursor: not-allowed; }
+.vrsta-naloga > small { display: block; clear: both; padding-top: 8px; }
+.vrsta-naloga .kod { display: none; clear: both; padding-top: 14px; margin: 0; }
+.vrsta-naloga #admin:checked ~ .kod { display: block; }
+@media (max-width: 420px) {
+    .vrsta-naloga input + label { width: 100%; }
+    .vrsta-naloga #admin + label { float: none; margin-top: 8px; }
+}

@@ -31,30 +31,39 @@ Ako CMD ne prepoznaje `py`, umesto prve linije upotrebite `python -m venv .venv`
 "%LOCALAPPDATA%\Python\pythoncore-3.15-64\python.exe" -m venv .venv
 ```
 
-U aktiviranom okruženju podesite ključ za trenutni terminal i pripremite bazu.
+Još samo jednom pripremite tabele.
 
 ```cmd
-for /f %i in ('python -c "import secrets; print(secrets.token_hex(32))"') do @set "SECRET_KEY=%i"
 python -m flask --app app init-db
-python -m flask --app app kreiraj-administratora
-python -m flask --app app run
 ```
 
-Otvorite [početnu stranicu](http://127.0.0.1:5000/). Zaustavite server sa Ctrl+C. Komanda za administratora služi samo za prvi nalog. Unesite ime, prezime, email, telefon i dvaput lozinku od 10 do 30 znakova. Lozinka je skrivena tokom unosa. Ostali korisnici se registruju u pregledaču.
-
-`init-db` stvara prazne tabele koje nedostaju u `instance/lost_and_found.db`. Može se ponoviti. Ako struktura postojećeg fajla ne odgovara modelima, zaustavite postupak i proverite fajl. Ne brišite bazu radi otklanjanja greške.
+Komanda kreira nedostajuće tabele u `instance/lost_and_found.db` i proverava strukturu. Postojeće zapise čuva. Ako već imate pripremljenu bazu, odmah pređite na sledeći korak.
 
 ## Svako sledeće pokretanje
 
-U novom CMD terminalu iz korena projekta pokrenite sledeće komande. Ako je prethodni terminal i dalje otvoren sa aktivnim okruženjem i ključem, dovoljna je poslednja linija.
+Iz korena projekta u CMD terminalu pokrenite:
 
 ```cmd
-call .venv\Scripts\activate.bat
-for /f %i in ('python -c "import secrets; print(secrets.token_hex(32))"') do @set "SECRET_KEY=%i"
+.venv\Scripts\activate.bat
 python -m flask --app app run
 ```
 
-Komande su za interaktivni CMD. U .bat fajlu umesto %i ide %%i. Novi ključ poništava ranije sesije i potpise poređenja. Podaci u bazi ostaju. Ne objavljujte ključ. Bez njega privatne stranice vraćaju 503.
+Otvorite [početnu stranicu](http://127.0.0.1:5000/). Zaustavite server sa Ctrl+C. Ako je okruženje već aktivno, dovoljna je druga komanda.
+
+## Registracija i lokalne tajne
+
+Prvo pokretanje aplikacije ili init-db kreira `instance/konfiguracija.json`. Svaki član tima dobija svoj SECRET_KEY i zaseban administratorski kod od 16 nasumičnih slova i cifara. Oba ostaju ista posle ponovnog pokretanja. Fajl je privatan i čuva tajne u čitljivom obliku. Ne prikazujte ga na projektoru, ne šaljite ga, ne dodajte ga u Git i ne delite folder instance. Čuvajte privatnu rezervnu kopiju. Ako je fajl oštećen, vratite ispravnu kopiju ili proverite dozvole. Brisanje fajla dovodi do generisanja novih vrednosti pri narednom pokretanju i poništava ranije sesije i potpise poređenja.
+
+- **Običan korisnik** — na [registraciji](http://127.0.0.1:5000/registracija) ostavite podrazumevani izbor, popunite kontaktna polja, unesite dvaput lozinku od 10 do 30 znakova, pa se prijavite.
+- **Administrator** — vlasnik lokalne instalacije u VS Code Exploreru privatno otvara instance → konfiguracija.json i kopira samo vrednost ADMIN_REGISTRATION_CODE bez navodnika. Zatvorite fajl pre prezentacije. Na istom obrascu izaberite Administrator i unesite kod uz ostale podatke. Za prijavljivanje koristite email i lozinku naloga. Možete registrovati više administratora sa različitim adresama. Komanda `python -m flask --app app kreiraj-administratora` ostaje opciona za prvog administratora.
+
+Pet neuspeha sa iste IP adrese u 15 minuta blokira proveru koda na 15 minuta od petog pokušaja. HTTP 429 sadrži Retry-After u sekundama. Evidencija važi samo u jednom procesu i nestaje po gašenju.
+
+### Opciono isključivanje registracije administratora
+
+Pre pokretanja u istom CMD-u unesite `set "ADMIN_REGISTRATION_ENABLED=0"`. Za povratak na podrazumevano ponašanje unesite `set "ADMIN_REGISTRATION_ENABLED="` i ponovo pokrenite server. Postojeći administratori se i dalje prijavljuju. Isključivanje ne menja kod u fajlu.
+
+Ako su SECRET_KEY ili ADMIN_REGISTRATION_CODE već podešeni u okruženju, pojedinačno imaju prednost nad vrednostima u fajlu. Njihove vrednosti ne upisujemo u fajl. Za povratak na lokalne vrednosti uklonite stara podešavanja u trenutnom CMD-u sa `set "SECRET_KEY="` i `set "ADMIN_REGISTRATION_CODE="`. Kod mora imati najmanje 16 štampivih znakova bez rubnih razmaka i razlikovati se od SECRET_KEY. Neispravna zamena koda iz okruženja isključuje administratorsku registraciju. Čuvajte isti ključ sesije između pokretanja.
 
 ## Testiranje
 
@@ -64,15 +73,15 @@ U aktiviranom okruženju pokrenite ceo skup.
 python -m unittest discover -s tests -v
 ```
 
-Testovi sami pripremaju `instance/lost_and_found_test.db` i privremene testne fajlove. Koristite jednu instancu testnog skupa u datom trenutku. Ne dodajte ručno administratora u testnu bazu jer se proverava kreiranje prvog administratora. Na problem sa vezama između fajlova reagujte proverom lokalnih putanja. Ne brišite baze i ne isključujte provere. Na završnoj proveri prošla su 133 testa bez preskakanja.
+Testovi sami pripremaju `instance/lost_and_found_test.db` i privremene testne fajlove. Koristite jednu instancu testnog skupa u datom trenutku. Ne dodajte ručno administratora u testnu bazu jer se proverava kreiranje prvog administratora. Na problem sa vezama između fajlova reagujte proverom lokalnih putanja. Ne brišite baze i ne isključujte provere. Testovi koriste sopstveni administratorski kod.
 
 ## Ponovljiva demonstracija
 
-Za čist početak koristite **zasebnu kopiju projekta bez instance i .venv**. Ponovite prvo pokretanje i koristite izmišljene podatke. Za svaki nalog odaberite novu probnu lozinku koju ne objavljujete. Za sledeće izvođenje možete upotrebiti drugi čist folder ili promeniti sufiks email adresa i nazive predmeta. Ne brišite povezane zapise.
+Za čist početak koristite **zasebnu kopiju projekta bez instance i .venv**. Pokrenite aplikaciju uz administratorski kod i koristite izmišljene podatke. Za svaki nalog odaberite novu probnu lozinku koju ne objavljujete. Za sledeće izvođenje možete upotrebiti drugi čist folder ili promeniti sufiks email adresa i nazive predmeta. Ne brišite povezane zapise.
 
 | Ime i prezime | Email | Telefon | Način kreiranja |
 | --- | --- | --- | --- |
-| Mira Primer | mira.demo@example.org | 0600000001 | Lokalna komanda za administratora |
+| Mira Primer | mira.demo@example.org | 0600000001 | Registracija uz kod ili rezervna komanda za prvi nalog |
 | Ana Primer | ana.demo@example.org | 0600000002 | Registracija |
 | Iva Primer | iva.demo@example.org | 0600000003 | Registracija |
 
@@ -94,4 +103,4 @@ Lokalni studentski projekat nema ograničavanje pokušaja prijave, potvrdu email
 
 ## Evidencija korišćenja AI
 
-AI je pomoć pri planiranju, proveri dokumentacije, izradi koda, testiranju i objašnjavanju rešenja. U migraciji je prilagodio konfiguraciju, ograničenja, pretragu i transakcije, testove i uputstva. Tim pregleda izmene, ponavlja demonstraciju i samostalno objašnjava kod. Za predaju pripremiti zaseban AI statement prema uputstvu fakulteta. [Detaljnija evidencija prethodnih faza](docs/odbrana.md#evidencija-korišćenja-veštačke-inteligencije).
+AI je pomogao u automatizaciji lokalne konfiguracije, proveri istovremenog pokretanja i izolaciji testova. AI je pomogao u dopuni registracije obe uloge, proveri blokade, skrivenog unosa i prilagođavanju testova. AI je pomoć pri planiranju, proveri dokumentacije, izradi koda, testiranju i objašnjavanju rešenja. U migraciji je prilagodio konfiguraciju, ograničenja, pretragu i transakcije, testove i uputstva. Tim pregleda izmene, ponavlja demonstraciju i samostalno objašnjava kod. Za predaju pripremiti zaseban AI statement prema uputstvu fakulteta. [Detaljnija evidencija prethodnih faza](docs/odbrana.md#evidencija-korišćenja-veštačke-inteligencije).

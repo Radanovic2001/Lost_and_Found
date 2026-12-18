@@ -112,7 +112,7 @@ Nakon druge potvrde sistem beleži datum zatvaranja, postavlja status „Završe
 
 Aplikacija omogućava:
 
-- Registraciju korisnika.
+- Registraciju običnih korisnika i administratora na zajedničkom obrascu, uz poseban kod za administratorske naloge.
 - Prijavljivanje korisnika.
 - Odjavljivanje korisnika.
 

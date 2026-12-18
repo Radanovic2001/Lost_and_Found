@@ -66,6 +66,8 @@ Strukturu projekta moguće je prilagoditi uz prethodno odobrenje članova tima.
 
 ## 5. Baza podataka
 
+Lokalne tajne se pri prvom pokretanju generišu u instance/konfiguracija.json (SECRET_KEY i poseban alfanumerički kod od 16 znakova). Fajl mora ostati van Gita. Učitati postojeće vrednosti bez zamene. Prijaviti oštećenje i grešku čitanja. Promenljive okruženja imaju prednost. ADMIN_REGISTRATION_ENABLED=0 isključuje registraciju administratora. Testiranje koristi nezavisne tajne u memoriji. Ne ispisivati vrednosti u logove ili HTML.
+
 Koristiti instance/lost_and_found.db za lokalni rad i instance/lost_and_found_test.db za testove. Ne deliti fajlove baze, dnevnike ili tajni ključ. Koristiti create_app(testiranje=True) pre povezivanja za svaki test sa upisom. Proveriti putanju, fizičku odvojenost fajlova, aktivne strane ključeve i CHECK na svakoj konekciji. Testovi izolacije koriste privremeni folder. Ne preskakati testove zbog odsustva serverske konfiguracije. Ne menjati niti brisati ranije baze ili rezervne kopije.
 
 U fazama 6 i 7 pre prve izmene pozvati zapocni_promenu(uloga) za zaštićene rute. Ona zatvara prethodno čitanje i preko zapocni_upis() pokreće BEGIN IMMEDIATE. Ponovo učitati nalog i relevantne zapise, proveriti vlasništvo, statuse, konkurentske zahteve i sporove u istoj transakciji. Ne započinjati novu transakciju unutar započetog upisa. Uspeh potvrditi jednim commit-om, a na grešku izvršiti rollback. Ne držati pravo upisa tokom ručnog unosa. Ne koristiti zaključavanje redova. Pogledati docs/migracija-sqlite.md.
@@ -102,6 +104,8 @@ Aplikacija mora podržavati dve korisničke uloge:
 
 - KORISNIK
 - ADMINISTRATOR
+
+Na /registracija podrazumevana uloga je KORISNIK. ADMINISTRATOR zahteva serversku proveru ADMIN_REGISTRATION_CODE (najmanje 16 štampivih znakova, bez rubnih razmaka, različit od SECRET_KEY). Ne ispisivati i ne čuvati kod u obrascu, sesiji, bazi, logovima ili repozitorijumu. Dozvoliti više administratora uz kod. Rezervna lokalna komanda kreira samo prvog. Sačuvati atomsku proveru pet neuspeha po IP adresi u 15 minuta, blokadu od 15 minuta i HTTP 429 sa Retry-After.
 
 Administrator pripada entitetu KORISNIK i nije poseban entitet.
 

@@ -4,6 +4,8 @@ import re
 import secrets
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -32,6 +34,7 @@ class TestBezBaze(unittest.TestCase):
     def setUp(self):
         with patch.dict(os.environ, clear=True):
             self.app = create_app(testiranje=True)
+            self.app.secret_key = None
         self.klijent = self.app.test_client()
 
     def test_bez_kljuca(self):
@@ -164,6 +167,9 @@ class TestAutentifikacije(unittest.TestCase):
             kreiraj_tabele(TESTNA)
 
     def setUp(self):
+        self.kod = "a" + secrets.token_hex(32)[1:]
+        self.app.config["ADMIN_REGISTRATION_CODE"] = self.kod
+        self.app.extensions["pokusaji_registracije"].clear()
         self.klijent = self.app.test_client()
         self.unos = podaci()
         self.adrese = [self.unos["email"]]
@@ -204,11 +210,18 @@ class TestAutentifikacije(unittest.TestCase):
             self.assertEqual(odgovor.status_code, 200)
             self.assertIn(b'minlength="10"', odgovor.data)
             self.assertIn(b'maxlength="30"', odgovor.data)
-            self.assertNotIn(b'name="uloga"', odgovor.data)
+            if putanja == "/registracija":
+                self.assertEqual(odgovor.text.count('name="uloga"'), 2)
+                self.assertRegex(odgovor.text, r'value="KORISNIK"\s+checked')
+                self.assertNotIn(self.kod, odgovor.text)
+            else:
+                self.assertNotIn(b'name="uloga"', odgovor.data)
 
     def test_registracija_i_podmetanje_uloge(self):
         self.assertTrue(PROBNI_HES.startswith("pbkdf2:sha256:600000$"))
         self.unos.update(uloga="ADMINISTRATOR", korisnik_id="-1")
+        self.assertIn("Unesite jedan administratorski kod", self.posalji("/registracija", self.unos).text)
+        self.unos["uloga"] = "KORISNIK"
         self.registruj()
         with self.app.app_context():
             osoba = pronadji_korisnika(self.unos["email"])
@@ -220,6 +233,177 @@ class TestAutentifikacije(unittest.TestCase):
             self.assertTrue(osoba.lozinka_hash.startswith("pbkdf2:sha256:600000$"))
             self.assertLessEqual(len(osoba.lozinka_hash), 255)
             self.assertTrue(check_password_hash(osoba.lozinka_hash, self.unos["lozinka"]))
+
+    def admin_unos(self, **izmene):
+        unos = dict(self.unos, uloga="ADMINISTRATOR", administratorski_kod=self.kod)
+        unos.update(izmene)
+        return unos
+
+    def test_novi_administrator(self):
+        self.app.config["ADMIN_REGISTRATION_CODE"] = self.kod = secrets.token_hex(8)
+        odgovor = self.posalji("/registracija", self.admin_unos(korisnik_id="-1"))
+        self.assertEqual((odgovor.status_code, odgovor.location), (303, "/prijavljivanje"))
+        with self.app.app_context():
+            osoba = pronadji_korisnika(self.unos["email"])
+            self.assertEqual(osoba.uloga, "ADMINISTRATOR")
+            self.assertGreater(osoba.korisnik_id, 0)
+            self.assertTrue(check_password_hash(osoba.lozinka_hash, self.unos["lozinka"]))
+        self.app.config.pop("ADMIN_REGISTRATION_CODE")
+        self.prijavi("/administrator")
+        self.assertEqual(self.klijent.get("/administrator").status_code, 200)
+        self.assertEqual(self.klijent.get("/registracija").location, "/administrator")
+        odgovor = self.klijent.post(
+            "/odjavljivanje", data={"csrf_token": token(self.klijent, "/administrator")})
+        self.assertEqual(odgovor.status_code, 303)
+
+    def test_nedostupna_registracija(self):
+        for vrednost in (None, "", " " * 16, self.kod[:15], self.app.secret_key, self.kod + "\n"):
+            with self.subTest(duzina=len(vrednost or "")):
+                if vrednost is None:
+                    self.app.config.pop("ADMIN_REGISTRATION_CODE")
+                else:
+                    self.app.config["ADMIN_REGISTRATION_CODE"] = vrednost
+                html = self.klijent.get("/registracija").text
+                self.assertRegex(html, r'value="ADMINISTRATOR"\s+disabled')
+                odgovor = self.posalji("/registracija", self.admin_unos(administratorski_kod=vrednost or ""))
+                self.assertIn("trenutno nije dostupna", odgovor.text)
+                with self.app.app_context():
+                    self.assertIsNone(pronadji_korisnika(self.unos["email"]))
+                obican = podaci()
+                self.adrese.append(obican["email"])
+                self.assertEqual(self.posalji("/registracija", obican).status_code, 303)
+        self.assertFalse(self.app.extensions["pokusaji_registracije"])
+
+    def test_obican_sa_kodom_i_pokusaj_promene(self):
+        self.unos.update(uloga="KORISNIK", administratorski_kod=self.kod)
+        self.registruj()
+        self.assertIn(ZAUZET_EMAIL, self.posalji("/registracija", self.admin_unos()).text)
+        with self.app.app_context():
+            self.assertEqual(pronadji_korisnika(self.unos["email"]).uloga, "KORISNIK")
+
+    def test_nedozvoljene_uloge_i_visestruka_polja(self):
+        for uloga in ("", "ADMIN", "administrator", ["KORISNIK", "ADMINISTRATOR"], ["ADMINISTRATOR"] * 2):
+            odgovor = self.posalji("/registracija", self.admin_unos(uloga=uloga))
+            self.assertIn("ispravnu vrstu", odgovor.text)
+        for uloga in ("KORISNIK", "ADMINISTRATOR"):
+            odgovor = self.posalji("/registracija", self.admin_unos(uloga=uloga, administratorski_kod=[self.kod]*2))
+            self.assertEqual(odgovor.status_code, 200)
+        with self.app.app_context():
+            self.assertIsNone(pronadji_korisnika(self.unos["email"]))
+
+    def test_poverljivost_koda(self):
+        pogresan = secrets.token_hex(32)
+        with self.assertNoLogs(self.app.logger, level="DEBUG"):
+            for kod in (pogresan, self.kod.upper(), "Đ" * 64, "", self.kod):
+                odgovor = self.posalji("/registracija", self.admin_unos(administratorski_kod=kod, potvrda=""))
+                self.assertEqual(odgovor.status_code, 200)
+                self.assertNotIn(self.kod, odgovor.text)
+                self.assertNotIn(pogresan, odgovor.text)
+                if kod:
+                    self.assertNotIn(kod, odgovor.text)
+                self.assertIn("Ponovite istu lozinku", odgovor.text)
+                if kod != self.kod:
+                    self.assertIn("administratorski kod" if not kod else "kod nije ispravan", odgovor.text)
+        with self.klijent.session_transaction() as sesija:
+            for tajna in (pogresan, self.kod):
+                self.assertNotIn(tajna, str(dict(sesija)))
+                self.assertNotIn(tajna, str(self.app.extensions["pokusaji_registracije"]))
+        self.assertFalse(self.app.extensions["pokusaji_registracije"])
+        self.assertIn("Lozinka mora", self.posalji("/registracija", self.admin_unos(lozinka="")).text)
+        with self.app.app_context():
+            self.assertIsNone(pronadji_korisnika(self.unos["email"]))
+
+    def test_admin_csrf(self):
+        for dodatak in ({}, {"csrf_token": "pogresan"}):
+            odgovor = self.klijent.post("/registracija", data=self.admin_unos(**dodatak))
+            self.assertEqual(odgovor.status_code, 400)
+        self.assertFalse(self.app.extensions["pokusaji_registracije"])
+        with self.app.app_context():
+            self.assertIsNone(pronadji_korisnika(self.unos["email"]))
+
+    def test_blokada_i_istek(self):
+        with patch("routes.autentifikacija.time.monotonic", return_value=100) as sat:
+            for broj in range(5):
+                sat.return_value = 100 + broj
+                odgovor = self.posalji("/registracija", self.admin_unos(administratorski_kod=""))
+                self.assertEqual(odgovor.status_code, 200 if broj < 4 else 429)
+            self.assertEqual(odgovor.headers["Retry-After"], "900")
+            sat.return_value = 1003.5
+            self.klijent.delete_cookie("session")
+            self.klijent = self.app.test_client()
+            drugi = podaci()
+            self.adrese.append(drugi["email"])
+            odgovor = self.posalji("/registracija", self.admin_unos(**drugi))
+            self.assertEqual(odgovor.status_code, 429)
+            self.assertEqual(odgovor.headers["Retry-After"], "1")
+            self.assertEqual(self.posalji("/registracija", drugi).status_code, 303)
+            druga_ip = self.klijent.post("/registracija", data=self.admin_unos(
+                administratorski_kod="", csrf_token=token(self.klijent, "/registracija")),
+                environ_base={"REMOTE_ADDR": "192.0.2.2"})
+            self.assertIn("Unesite jedan", druga_ip.text)
+            sat.return_value = 1004
+            self.assertEqual(self.posalji("/registracija", self.admin_unos()).status_code, 303)
+
+    def test_protekli_pokusaji(self):
+        with patch("routes.autentifikacija.time.monotonic", return_value=10) as sat:
+            for _ in range(4):
+                self.posalji("/registracija", self.admin_unos(administratorski_kod=""))
+            sat.return_value = 910
+            odgovor = self.posalji("/registracija", self.admin_unos(administratorski_kod=""))
+            self.assertEqual(odgovor.status_code, 200)
+            self.assertEqual(self.app.extensions["pokusaji_registracije"]["127.0.0.1"], [910])
+
+    def paralelne_registracije(self, unosi):
+        spremni = Barrier(len(unosi), timeout=10)
+
+        def posalji(unos):
+            klijent = self.app.test_client()
+            csrf = token(klijent, "/registracija")
+            spremni.wait()
+            return klijent.post("/registracija", data=dict(unos, csrf_token=csrf))
+
+        with ThreadPoolExecutor(max_workers=len(unosi)) as niti:
+            return list(niti.map(posalji, unosi))
+
+    def test_istovremeno_pogadjanje(self):
+        unosi = [self.admin_unos(administratorski_kod=secrets.token_hex(32)) for _ in range(10)]
+        odgovori = self.paralelne_registracije(unosi)
+        self.assertCountEqual([o.status_code for o in odgovori], [200]*4 + [429]*6)
+        for odgovor in odgovori:
+            if odgovor.status_code == 429:
+                self.assertGreater(int(odgovor.headers["Retry-After"]), 0)
+        self.assertEqual(len(self.app.extensions["pokusaji_registracije"]["127.0.0.1"]), 5)
+        self.assertEqual(self.posalji("/registracija", self.admin_unos()).status_code, 429)
+
+    def test_vise_administratora(self):
+        drugi = podaci()
+        self.adrese.append(drugi["email"])
+        odgovori = self.paralelne_registracije([self.admin_unos(), self.admin_unos(**drugi)])
+        self.assertEqual([o.status_code for o in odgovori], [303, 303])
+        self.assertIn(ZAUZET_EMAIL, self.posalji("/registracija", self.admin_unos(**drugi)).text)
+        with self.app.app_context():
+            for unos in (self.unos, drugi):
+                osoba = pronadji_korisnika(unos["email"])
+                self.assertEqual(osoba.uloga, "ADMINISTRATOR")
+                self.assertTrue(check_password_hash(osoba.lozinka_hash, unos["lozinka"]))
+
+    def test_paralelni_duplikati(self):
+        for uloga in ("KORISNIK", "ADMINISTRATOR"):
+            unos = podaci()
+            self.adrese.append(unos["email"])
+            odgovori = self.paralelne_registracije([self.admin_unos(**unos), dict(unos, uloga=uloga,
+                                                      administratorski_kod=self.kod)])
+            self.assertCountEqual([o.status_code for o in odgovori], [303, 200])
+            self.assertTrue(any(ZAUZET_EMAIL in o.text for o in odgovori))
+
+    def test_admin_rollback(self):
+        with patch.object(db.session, "commit", side_effect=OperationalError("", {}, Exception())):
+            odgovor = self.posalji("/registracija", self.admin_unos())
+        self.assertEqual(odgovor.status_code, 503)
+        self.assertNotIn(self.kod, odgovor.text)
+        with self.app.app_context():
+            self.assertIsNone(pronadji_korisnika(self.unos["email"]))
+        self.assertEqual(self.posalji("/registracija", self.admin_unos()).status_code, 303)
 
     def test_duplikati(self):
         self.registruj()

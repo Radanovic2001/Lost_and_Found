@@ -1,5 +1,5 @@
-import os
 import time
+from threading import Lock
 from datetime import timedelta
 
 from click import ClickException, prompt
@@ -8,6 +8,7 @@ from flask_wtf.csrf import CSRFError, CSRFProtect
 from sqlalchemy.exc import SQLAlchemyError
 
 from baza import RAZVOJNA, TESTNA, podesi_bazu, kreiraj_tabele, proveri_vezu
+from konfiguracija import podesi_kljuceve
 from models import Korisnik, db
 from routes.autentifikacija import (ZAUZET_EMAIL, autentifikacija, sacuvaj_nalog,
                                     ucitaj_korisnika, validiraj_registraciju)
@@ -26,9 +27,13 @@ def create_app(testiranje=False):
         if testiranje:
             raise
         app.config["DB_GRESKA"] = "Proverite putanju i dozvole za SQLite bazu."
-    app.config.update(SECRET_KEY=os.getenv("SECRET_KEY"), SESSION_COOKIE_HTTPONLY=True,
+    if "DB_GRESKA" not in app.config:
+        podesi_kljuceve(app)
+    app.config.update(SESSION_COOKIE_HTTPONLY=True,
                       SESSION_COOKIE_SAMESITE="Lax", SESSION_REFRESH_EACH_REQUEST=False,
                       PERMANENT_SESSION_LIFETIME=timedelta(minutes=60))
+    app.extensions["pokusaji_registracije"] = {}
+    app.extensions["brava_registracije"] = Lock()
     # Proveravamo dostupnost ključa pre nego što Flask-WTF pokuša da ga koristi.
     app.before_request(ucitaj_korisnika)
     CSRFProtect(app)
@@ -70,7 +75,7 @@ def create_app(testiranje=False):
             greske = validiraj_registraciju(podaci, lozinka, potvrda)
             if greske:
                 raise ClickException(" ".join(greske.values()))
-            if not sacuvaj_nalog(podaci, lozinka, "ADMINISTRATOR"):
+            if not sacuvaj_nalog(podaci, lozinka, "ADMINISTRATOR", samo_prvi_admin=True):
                 raise ClickException(ZAUZET_EMAIL)
         except ValueError as greska:
             db.session.rollback()

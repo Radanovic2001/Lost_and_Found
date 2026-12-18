@@ -1,5 +1,7 @@
 """Pristup nalogu i zajedničke provere za oba tipa korisnika."""
 
+import hmac
+import math
 import re
 import secrets
 import sqlite3
@@ -59,7 +61,7 @@ def pronadji_korisnika(email):
     return db.session.scalar(db.select(Korisnik).where(Korisnik.email == email))
 
 
-def sacuvaj_nalog(podaci, lozinka, uloga):
+def sacuvaj_nalog(podaci, lozinka, uloga, samo_prvi_admin=False):
     """Vraća False samo za zauzetu adresu. Ostale greške obrađuje pozivalac."""
 
     korisnik = Korisnik(ime=podaci["ime"], prezime=podaci["prezime"], email=podaci["email"],
@@ -67,7 +69,7 @@ def sacuvaj_nalog(podaci, lozinka, uloga):
                         lozinka_hash=generate_password_hash(lozinka, method=METOD_HESIRANJA),
                         uloga=uloga)
     zapocni_upis()
-    if uloga == "ADMINISTRATOR":
+    if samo_prvi_admin and uloga == "ADMINISTRATOR":
         upit = db.select(Korisnik.korisnik_id).where(Korisnik.uloga == "ADMINISTRATOR")
         if db.session.scalar(upit) is not None:
             db.session.rollback()
@@ -138,24 +140,92 @@ def proveri_pristup(uloga):
         abort(403)
 
 
+MAKSIMALNO_POKUSAJA = 5
+PERIOD_POKUSAJA = 900
+TRAJANJE_BLOKADE = 900
+
+
+def administratorska_registracija_dostupna():
+    kod = current_app.config.get("ADMIN_REGISTRATION_CODE")
+    return (isinstance(kod, str) and len(kod) >= 16 and kod.isprintable()
+            and kod == kod.strip() and kod != current_app.secret_key)
+
+
+def proveri_administratorski_kod(kodovi):
+    """Vraća poruku o grešci i broj sekundi do isteka blokade."""
+    if not administratorska_registracija_dostupna():
+        return "Registracija administratora trenutno nije dostupna.", 0
+
+    adresa = request.remote_addr
+    evidencija = current_app.extensions["pokusaji_registracije"]
+    tajna = current_app.config["ADMIN_REGISTRATION_CODE"]
+    blokada = "Previše neuspešnih pokušaja. Pokušajte ponovo kasnije."
+    # Čitanje, poređenje i izmena brojača moraju biti nedeljivi za paralelne zahteve.
+    with current_app.extensions["brava_registracije"]:
+        sada = time.monotonic()
+        for ip, vremena in list(evidencija.items()):
+            if len(vremena) == MAKSIMALNO_POKUSAJA:
+                if sada >= vremena[-1] + TRAJANJE_BLOKADE:
+                    del evidencija[ip]
+            else:
+                while vremena and sada - vremena[0] >= PERIOD_POKUSAJA:
+                    vremena.pop(0)
+                if not vremena:
+                    del evidencija[ip]
+
+        pokusaji = evidencija.get(adresa, [])
+        if len(pokusaji) == MAKSIMALNO_POKUSAJA:
+            return blokada, math.ceil(pokusaji[-1] + TRAJANJE_BLOKADE - sada)
+
+        kod = kodovi[0] if len(kodovi) == 1 else ""
+        if len(kod) == len(tajna) and hmac.compare_digest(kod.encode(), tajna.encode()):
+            evidencija.pop(adresa, None)
+            return None, 0
+
+        pokusaji.append(sada)
+        evidencija[adresa] = pokusaji
+        if len(pokusaji) == MAKSIMALNO_POKUSAJA:
+            return blokada, TRAJANJE_BLOKADE
+        if not kod:
+            return "Unesite jedan administratorski kod.", 0
+        return "Administratorski kod nije ispravan.", 0
+
+
 @autentifikacija.route("/registracija", methods=["GET", "POST"])
 def registracija():
     if g.korisnik:
         return preusmeri_na_panel()
     podaci = {}
     greske = {}
+    cekanje = 0
+    uloga = "KORISNIK"
     if request.method == "POST":
         for polje in ("ime", "prezime", "email", "telefon"):
             podaci[polje] = request.form.get(polje, "").strip()
         podaci["email"] = podaci["email"].lower()
         lozinka = request.form.get("lozinka", "")
         greske = validiraj_registraciju(podaci, lozinka, request.form.get("potvrda", ""))
+        uloge = request.form.getlist("uloga")
+        kodovi = request.form.getlist("administratorski_kod")
+        if uloge and uloge not in (["KORISNIK"], ["ADMINISTRATOR"]):
+            greske["uloga"] = "Izaberite ispravnu vrstu naloga."
+        elif uloge == ["ADMINISTRATOR"]:
+            uloga = "ADMINISTRATOR"
+            poruka, cekanje = proveri_administratorski_kod(kodovi)
+            if poruka:
+                greske["kod"] = poruka
+        elif len(kodovi) > 1:
+            greske["uloga"] = "Proverite podatke obrasca."
         if not greske:
-            if sacuvaj_nalog(podaci, lozinka, "KORISNIK"):
+            if sacuvaj_nalog(podaci, lozinka, uloga):
                 flash("Nalog je uspešno kreiran. Sada možete da se prijavite.", "uspeh")
                 return redirect(url_for("autentifikacija.prijavljivanje"), code=303)
             greske["email"] = ZAUZET_EMAIL
-    return render_template("autentifikacija/registracija.html", podaci=podaci, greske=greske)
+    html = render_template("autentifikacija/registracija.html", podaci=podaci, greske=greske,
+                           uloga=uloga, dostupno=administratorska_registracija_dostupna())
+    if cekanje:
+        return html, 429, {"Retry-After": str(cekanje)}
+    return html
 
 
 @autentifikacija.route("/prijavljivanje", methods=["GET", "POST"])

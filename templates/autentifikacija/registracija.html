@@ -11,7 +11,29 @@
     <form class="obrazac" method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <h2>Kreirajte nalog</h2>
-        <p>Sva polja su obavezna.</p>
+        <fieldset class="vrsta-naloga">
+            <legend>Vrsta naloga</legend>
+            <input type="radio" id="obican" name="uloga" value="KORISNIK"
+                   {% if uloga != "ADMINISTRATOR" or not dostupno %}checked{% endif %}>
+            <label for="obican">Običan korisnik</label>
+            <input type="radio" id="admin" name="uloga" value="ADMINISTRATOR"
+                   {% if not dostupno %}disabled{% elif uloga == "ADMINISTRATOR" %}checked{% endif %}>
+            <label for="admin">Administrator</label>
+            {% if dostupno %}
+                <label class="polje kod">Administratorski kod
+                    <input name="administratorski_kod" type="password" autocomplete="off"
+                           {% if greske.kod %}aria-invalid="true" aria-describedby="greska-koda"{% endif %}>
+                    {% if greske.kod %}
+                        <small class="greska-polja" id="greska-koda">{{ greske.kod }}</small>
+                    {% else %}
+                        <small>Kod je obavezan samo za registraciju administratora.</small>
+                    {% endif %}
+                </label>
+            {% else %}
+                <small>Registracija administratora trenutno nije dostupna.</small>
+            {% endif %}
+            {% if greske.uloga %}<small class="greska-polja">{{ greske.uloga }}</small>{% endif %}
+        </fieldset>
         <div class="par">
         {% for polje, naziv, tip, unos, duzina in [
             ('ime', 'Ime', 'text', 'given-name', 50),

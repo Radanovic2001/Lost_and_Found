@@ -7,9 +7,9 @@
 - Dva korisnika ne mogu imati istu e-mail adresu.
 - Lozinke se čuvaju u heširanom obliku.
 - Postoje dve korisničke uloge: običan korisnik i administrator.
-- Prilikom registracije korisniku se automatski dodeljuje uloga običnog korisnika.
+- Podrazumevana uloga je običan korisnik. Dozvoljeno je registrovati više administratora uz uspešnu serversku proveru posebnog administratorskog koda. Ako kod nije ispravno podešen, dostupna je samo obična registracija. Postojeći nalozi se ne menjaju.
 - Običan korisnik ne može samostalno promeniti svoju ulogu u administratorsku.
-- Prvi administratorski nalog kreira se kontrolisanom lokalnom Flask komandom. Lozinka se ne čuva u izvornom kodu.
+- Prvi administratorski nalog može se opciono kreirati i kontrolisanom lokalnom Flask komandom. Lozinka se ne čuva u izvornom kodu.
 - Isti korisnik može prijavljivati izgubljene i pronađene predmete.
 - Korisnik može pregledati i menjati sopstvene profilne podatke.
 - Administrator ima posebna ovlašćenja za obradu prijava, podudarnosti, zahteva i sporova.
