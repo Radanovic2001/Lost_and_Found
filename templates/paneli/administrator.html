@@ -1,36 +1,32 @@
 {% extends "base.html" %}
 {% block title %}Administratorska tabla · Lost &amp; Found{% endblock %}
 {% block content %}
-<section class="panel">
-    <div class="pozdrav">
-        <div>
+<section class="panel tabla-administratora">
+    <header class="panel-pozdrav">
+        <div class="panel-pozdrav-sadrzaj">
             <span class="oznaka">Administrator</span>
             <h1>Administratorska tabla</h1>
-            <p>{{ g.korisnik.ime }} · Pregled i obrada prijava i zahteva.</p>
+            <p>{{ g.korisnik.ime }} · Pregled prijava i podudarnosti.</p>
         </div>
-        <img src="{{ url_for('static', filename='images/ilustracija-bordo.svg') }}" alt="">
-    </div>
-    <div class="mreza-kartica">
-        {% for naslov, stavke in [
-            ('Prijave i podudarnosti', []),
-            ('Obrada zahteva', ["Pregled zahteva i dokaza","Pokretanje i rešavanje sporova","Odobravanje i odbijanje zahteva"]),
-            ('Praćenje postupka', ["Pregled saglasnosti","Praćenje statusa primopredaje"])] %}
-        <article class="kartica">
-            <span class="oznaka">0{{ loop.index }}</span>
-            <h2>{{ naslov }}</h2>
-            {% if loop.first %}
-            <div class="radnje">
-                <a href="{{ url_for('prijave.sve_prijave') }}">Sve prijave i pretraga →</a>
-                <a href="{{ url_for('podudarnosti.sve_podudarnosti') }}">Sve podudarnosti →</a>
-            </div>
-            <p>Otvorite aktivnu prijavu da biste pronašli kandidate.</p>
-            {% else %}
-            <ul>{% for stavka in stavke %}<li>{{ stavka }}</li>{% endfor %}</ul>
-            <span class="u-pripremi">U pripremi</span>
-            {% endif %}
-        </article>
-        {% endfor %}
-    </div>
-    <p class="profil">Moj profil <span class="u-pripremi">U pripremi</span></p>
+        <img class="panel-ilustracija" src="{{ url_for('static', filename='images/ilustracija-bordo.svg') }}" alt="">
+    </header>
+
+    <section class="panel-blok" aria-labelledby="admin-funkcionalnosti-naslov">
+        <h2 id="admin-funkcionalnosti-naslov">Pregled evidencije</h2>
+        <div class="panel-akcije">
+            <article class="panel-akcija">
+                <span class="panel-akcija-oznaka">Evidencija predmeta</span>
+                <h3>Sve prijave i pretraga</h3>
+                <p>Pregledajte i filtrirajte prijavljene predmete.</p>
+                <a class="panel-akcija-dugme" href="{{ url_for('prijave.sve_prijave') }}">Otvori prijave</a>
+            </article>
+            <article class="panel-akcija panel-akcija-svetla">
+                <span class="panel-akcija-oznaka">Pregled veza</span>
+                <h3>Sve podudarnosti</h3>
+                <p>Pregledajte evidentirane podudarnosti predmeta.</p>
+                <a class="panel-akcija-dugme" href="{{ url_for('podudarnosti.sve_podudarnosti') }}">Otvori podudarnosti</a>
+            </article>
+        </div>
+    </section>
 </section>
 {% endblock %}

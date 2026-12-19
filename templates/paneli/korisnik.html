@@ -1,44 +1,52 @@
 {% extends "base.html" %}
 {% block title %}Moja tabla · Lost &amp; Found{% endblock %}
 {% block content %}
-<section class="panel">
-    <div class="pozdrav">
-        <div>
-            <span class="oznaka">Korisnik</span>
+<section class="panel tabla-korisnika">
+    <header class="panel-pozdrav">
+        <div class="panel-pozdrav-sadrzaj">
+            <span class="oznaka">Korisnički panel</span>
             <h1>Dobro došli, {{ g.korisnik.ime }}!</h1>
             <p>Vaša kontrolna tabla za izgubljene i pronađene predmete.</p>
         </div>
-        <img src="{{ url_for('static', filename='images/ilustracija-bordo.svg') }}" alt="">
-    </div>
-    <div class="mreza-kartica">
-        {% for naslov, stavke in [
-            ('Prijave predmeta', []),
-            ('Moje aktivnosti', ["Dokazi o vlasništvu"]),
-            ('Preuzimanje', ["Praćenje mojih sporova","Saglasnost za kontakt","Dogovor i potvrda primopredaje"])] %}
-        <article class="kartica">
-            <span class="oznaka">0{{ loop.index }}</span>
-            <h2>{{ naslov }}</h2>
-            {% if loop.first %}
-            <div class="radnje">
-                <a href="{{ url_for('prijave.prijavi_gubitak') }}">Prijavi gubitak</a>
-                <a href="{{ url_for('prijave.prijavi_pronalazak') }}">Prijavi pronalazak</a>
-                <a href="{{ url_for('prijave.moje_prijave') }}">Moje prijave →</a>
-                <a href="{{ url_for('prijave.pretraga_prijava') }}">Pretraži predmete →</a>
-            </div>
-            {% elif loop.index == 2 %}
-            <div class="radnje">
-                <a href="{{ url_for('podudarnosti.moje_podudarnosti') }}">Moje podudarnosti →</a>
-                <a href="{{ url_for('zahtevi.moje_zahteve') }}">Moji zahtevi →</a>
-                <strong>Potencijalne podudarnosti · {{ broj }}</strong>
-            </div>
-            {% endif %}
-            {% if stavke %}
-            <ul>{% for stavka in stavke %}<li>{{ stavka }}</li>{% endfor %}</ul>
-            <span class="u-pripremi">U pripremi</span>
-            {% endif %}
-        </article>
-        {% endfor %}
-    </div>
-    <p class="profil">Moj profil <span class="u-pripremi">U pripremi</span></p>
+        <img class="panel-ilustracija" src="{{ url_for('static', filename='images/ilustracija-bordo.svg') }}" alt="">
+    </header>
+
+    <section class="panel-blok" aria-labelledby="prijave-akcije-naslov">
+        <h2 id="prijave-akcije-naslov">Prijave predmeta</h2>
+        <div class="panel-akcije">
+            <article class="panel-akcija">
+                <span class="panel-akcija-oznaka">Izgubljeni predmet</span>
+                <h3>Prijavi izgubljen predmet</h3>
+                <p>Unesite podatke o predmetu koji ste izgubili.</p>
+                <a class="panel-akcija-dugme" href="{{ url_for('prijave.prijavi_gubitak') }}">Prijavi gubitak</a>
+            </article>
+            <article class="panel-akcija panel-akcija-svetla">
+                <span class="panel-akcija-oznaka">Pronađeni predmet</span>
+                <h3>Prijavi pronađen predmet</h3>
+                <p>Pomozite da pronađeni predmet stigne do vlasnika.</p>
+                <a class="panel-akcija-dugme" href="{{ url_for('prijave.prijavi_pronalazak') }}">Prijavi pronalazak</a>
+            </article>
+        </div>
+    </section>
+
+    <section class="panel-blok panel-aktivnosti" aria-labelledby="moje-aktivnosti-naslov">
+        <div class="panel-blok-vrh">
+            <h2 id="moje-aktivnosti-naslov">Moje aktivnosti</h2>
+        </div>
+        <div class="panel-linkovi">
+            <a href="{{ url_for('prijave.moje_prijave') }}">
+                <span><strong>Moje prijave</strong><small>Pregledajte prijavljene predmete.</small></span><span aria-hidden="true">→</span>
+            </a>
+            <a href="{{ url_for('prijave.pretraga_prijava') }}">
+                <span><strong>Pretraga predmeta</strong><small>Pretražite aktivne prijave.</small></span><span aria-hidden="true">→</span>
+            </a>
+            <a href="{{ url_for('podudarnosti.moje_podudarnosti') }}">
+                <span><strong>Moje podudarnosti</strong><small>Pregledajte moguće podudarnosti.</small></span><strong class="panel-link-broj">{{ broj }}</strong>
+            </a>
+            <a href="{{ url_for('zahtevi.moje_zahteve') }}">
+                <span><strong>Moji zahtevi</strong><small>Pratite status zahteva za preuzimanje.</small></span><span aria-hidden="true">→</span>
+            </a>
+        </div>
+    </section>
 </section>
 {% endblock %}

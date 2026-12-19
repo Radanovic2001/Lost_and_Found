@@ -192,12 +192,38 @@ nav.navigacija .dugme { padding: 9px 20px; font-size: 1.125rem; font-weight: 500
 .vrsta-naloga #admin:checked ~ .kod { display: block; }
 
 /* Korisnički i administratorski paneli */
-.panel { padding: 36px 0; }
+.panel { padding: 28px 0 42px; }
 .pozdrav { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 25px clamp(22px, 4vw, 48px); border: 1px solid var(--ivica); border-radius: 14px; background: var(--bez); }
 .pozdrav div { min-width: 0; }
 .pozdrav h1 { font-size: clamp(1.9rem, 3.8vw, 3rem); }
 .pozdrav p { color: var(--tekst-prigusen); overflow-wrap: anywhere; }
 .pozdrav img { width: min(31%, 260px); max-height: 190px; object-fit: contain; }
+.panel-pozdrav { display: flex; min-height: 166px; align-items: center; justify-content: space-between; gap: 18px; padding: 15px clamp(20px, 3vw, 32px); border: 1px solid var(--ivica); border-radius: 12px; background: var(--sampanjac); }
+.panel-pozdrav-sadrzaj { min-width: 0; }
+.panel-pozdrav .oznaka { background: rgba(255,253,250,.72); }
+.panel-pozdrav h1 { margin: 8px 0 3px; font-size: clamp(1.8rem, 3vw, 2.5rem); }
+.panel-pozdrav p { margin: 0; color: var(--tekst-prigusen); overflow-wrap: anywhere; }
+.panel-ilustracija { display: block; width: min(180px, 26%); max-width: 180px; height: 160px; flex: 0 0 auto; object-fit: contain; }
+.panel-blok { margin-top: 26px; }
+.panel-blok > h2, .panel-blok-vrh h2 { margin: 0 0 13px; color: var(--vino); font: 600 1.55rem/1.25 Georgia, "Times New Roman", serif; }
+.panel-akcije { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.panel-akcija { display: flex; min-height: 154px; flex-direction: column; align-items: flex-start; gap: 5px; padding: 16px 20px; border: 1px solid var(--ivica); border-radius: 11px; background: #fffdfa; color: var(--vino); }
+.panel-akcija-svetla { background: var(--bez); }
+.panel-akcija h3 { margin: 0; color: var(--vino); font: 600 1.3rem/1.2 Georgia, "Times New Roman", serif; }
+.panel-akcija p { margin: 0 0 4px; color: var(--tekst-prigusen); font-size: .92rem; line-height: 1.4; }
+.panel-akcija-oznaka { color: var(--tekst-prigusen); font-size: .76rem; font-weight: 650; letter-spacing: .045em; text-transform: uppercase; }
+.panel-akcija-dugme { display: inline-flex; min-height: 38px; align-items: center; margin-top: auto; padding: 7px 14px; border: 1px solid var(--bordo); border-radius: 8px; background: var(--bordo); color: var(--slonovaca); font-weight: 600; transition: background-color .18s ease, transform .18s ease; }
+.panel-akcija-dugme:hover { transform: translateY(-1px); background: var(--vino); color: white; }
+.panel-blok-vrh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px; margin-bottom: 11px; }
+.panel-blok-vrh h2 { margin: 0; }
+.panel-linkovi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.panel-linkovi a { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 17px; border: 1px solid var(--ivica); border-radius: 10px; background: #fffdfa; color: var(--vino); }
+.panel-linkovi a:hover { border-color: var(--sampanjac); background: var(--kartica); color: var(--bordo); }
+.panel-linkovi a > span:first-child { display: grid; gap: 2px; }
+.panel-linkovi strong { font-weight: 650; }
+.panel-linkovi small { color: var(--tekst-prigusen); font-size: .88rem; }
+.panel-linkovi a > span:last-child { color: var(--bordo); font-size: 1.25rem; }
+.panel-link-broj { display: inline-grid; min-width: 28px; min-height: 28px; flex: 0 0 auto; place-items: center; padding: 0 7px; border-radius: 999px; background: var(--bordo); color: var(--slonovaca); font-size: .9rem; }
 .mreza-kartica { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 18px; margin: 22px 0; }
 .mreza-kartica > .kartica { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; }
 .kartica h2 { margin: 15px 0 8px; color: var(--vino); font: 600 1.35rem/1.25 Georgia, "Times New Roman", serif; }
@@ -287,8 +313,14 @@ nav.navigacija .dugme { padding: 9px 20px; font-size: 1.125rem; font-weight: 500
     .pristup { grid-template-columns: 1fr; max-width: 540px; padding: 28px 0 44px; }
     .prica h1 { font-size: 2.2rem; }
     .prica img { width: min(210px, 65%); max-height: 150px; margin-top: 10px; }
-    .pozdrav img { width: 25%; }
     .mreza-kartica { grid-template-columns: 1fr; }
+    .panel { padding: 20px 0 32px; }
+    .panel-akcije, .panel-linkovi { grid-template-columns: 1fr; }
+    .panel-akcija { min-height: 142px; padding: 15px 18px; }
+    .panel-blok { margin-top: 22px; }
+    .panel-pozdrav { min-height: 130px; gap: 8px; padding: 13px 16px; }
+    .panel-pozdrav h1 { font-size: clamp(1.55rem, 6vw, 2rem); }
+    .panel-ilustracija { width: min(120px, 32%); height: 110px; }
     .hero { min-height: 620px; align-items: flex-start; padding: 42px 5%; background-position: 61% center; background-image: linear-gradient(90deg, rgba(250,246,241,.97) 0%, rgba(250,246,241,.9) 52%, rgba(250,246,241,.45) 100%), url("../images/hero-kljucevi.png"); }
     .hero h1 { font-size: clamp(2.55rem, 12vw, 3.35rem); }
     .hero-slogan { font-size: 1.45rem; }
