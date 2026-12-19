@@ -6,7 +6,7 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 from sqlalchemy.exc import SQLAlchemyError
 
 from baza import normalizuj
-from models import Dokaz, Podudarnost, Prijava, Spor, Zahtev, db
+from models import Dokaz, Podudarnost, Prijava, Primopredaja, Saglasnost, Spor, Zahtev, db
 from routes.autentifikacija import proveri_pristup, zapocni_promenu
 from routes.prijave import javne_prijave
 
@@ -52,10 +52,27 @@ def povezani_zahtevi(podudarnost, gubitak, pronalazak):
     ).order_by(Zahtev.datum_zahteva, Zahtev.zahtev_id).execution_options(populate_existing=True)).all()
 
 
+STATUSI_PRIMOPREDAJE = {"U_DOGOVORU": "U dogovoru", "DOGOVORENA": "Dogovorena",
+           "CEKA_POTVRDU": "Čeka potvrdu", "ZAVRSENA": "Završena"}
+
+
+def stanje_primopredaje(zahtev_id, vlasnik_id, pronalazac_id):
+    odluke = {}
+    for broj in (vlasnik_id, pronalazac_id):
+        zapis = db.session.get(Saglasnost, (zahtev_id, broj))
+        odluke[broj] = zapis.saglasnost_za_kontakt if zapis else None
+    predaja = db.session.scalar(db.select(Primopredaja).where(
+        Primopredaja.zahtev_id == zahtev_id))
+    return odluke, predaja
+
+
 def admin_detalj(zahtev, greska=None, status=200):
     zahtev, podudarnost, gubitak, pronalazak = ucitaj_zahtev(zahtev.zahtev_id)
+    odluke, predaja = stanje_primopredaje(zahtev.zahtev_id, gubitak.korisnik_id, pronalazak.korisnik_id)
     dokazi, sporovi = ucitaj_dokaze_i_sporove(zahtev)
     return render_template("zahtevi/admin_detalji.html", zahtev=zahtev,
+                           saglasnosti=odluke.values(),
+                           predaja_status=STATUSI_PRIMOPREDAJE[predaja.status_primopredaje] if predaja else "Nije započeta",
                            dokazi=dokazi, sporovi=sporovi,
                            podudarnost=podudarnost, gubitak=gubitak,
                            pronalazak=pronalazak, statusi=STATUSI_ZAHTEVA,

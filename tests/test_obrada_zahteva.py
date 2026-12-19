@@ -6,7 +6,7 @@ from models import Dokaz, Podudarnost, Prijava, Spor, Zahtev, db
 from test_pretraga import ProbniPodaci
 
 
-class TestObradaZahteva(ProbniPodaci):
+class PodaciZahteva(ProbniPodaci):
     def setUp(self):
         super().setUp()
         self.podudarnost_id = self.napravi_podudarnost(self.a, self.b)
@@ -55,6 +55,8 @@ class TestObradaZahteva(ProbniPodaci):
         return self.post_admin(f"/administrator/zahtevi/{broj or self.zahtev_id}/odluka",
                                odluka=vrednost, opis_odluke=tekst)
 
+
+class TestObradaZahteva(PodaciZahteva):
     def test_admin_pregled_i_detalji_dokaza(self):
         lista = self.upravnik.get("/administrator/zahtevi")
         detalji = self.upravnik.get(f"/administrator/zahtevi/{self.zahtev_id}")

@@ -16,6 +16,7 @@ from routes.paneli import paneli
 from routes.prijave import prijave
 from routes.podudarnosti import podudarnosti
 from routes.zahtevi import zahtevi
+from routes.primopredaje import primopredaje
 from routes.main import main
 
 
@@ -44,6 +45,7 @@ def create_app(testiranje=False):
     app.register_blueprint(prijave)
     app.register_blueprint(podudarnosti)
     app.register_blueprint(zahtevi)
+    app.register_blueprint(primopredaje)
 
     @app.after_request
     def privatni_odgovor(odgovor):

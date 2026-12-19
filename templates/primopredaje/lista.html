@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Primopredaje · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="prijave">
+    <span class="oznaka">Moje aktivnosti</span>
+    <h1>Primopredaje</h1>
+    <div class="mreza-kartica zahtevi-mreza">
+        {% for zahtev in zahtevi %}
+        {% set izgubljena = zahtev.podudarnost.izgubljena_prijava %}
+        {% set moja = izgubljena if izgubljena.korisnik_id == g.korisnik.korisnik_id else zahtev.podudarnost.pronadjena_prijava %}
+        <article class="kartica zahtev-kartica">
+            <h2>{{ moja.naziv_predmeta }}</h2>
+            <p>Zahtev #{{ zahtev.zahtev_id }} · {{ "Završena" if moja.status_prijave == "ZATVORENA" else "U toku" }}</p>
+            <a class="dugme" href="{{ url_for('primopredaje.detalji', zahtev_id=zahtev.zahtev_id) }}">Saglasnost i primopredaja</a>
+        </article>
+        {% else %}
+        <p class="profil">Još nemate odobrenih zahteva za predaju ili preuzimanje predmeta.</p>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

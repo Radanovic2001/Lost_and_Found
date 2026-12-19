@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "primopredaje/dogovor.html" import obrazac %}
+{% block title %}Primopredaja · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="prijave">
+    <span class="oznaka">Zahtev #{{ zahtev_id }}</span>
+    <h1>Primopredaja</h1>
+    <div class="mreza-kartica zahtevi-mreza">
+        <article class="kartica zahtev-kartica">
+            <h2>Razmena kontakata</h2>
+            <p>Vaša saglasnost – {{ "nije data" if moja is none else ("prihvaćena" if moja else "odbijena") }}</p>
+            {% if kontakt %}
+            <p class="zahtev-tekst">{{ kontakt.ime }} {{ kontakt.prezime }}<br>{{ kontakt.email }}<br>{{ kontakt.telefon }}</p>
+            {% else %}
+            <p>Kontakti i dogovor biće dostupni kada oboje prihvatite razmenu kontakata.</p>
+            {% endif %}
+            {% if not kraj %}
+            <form method="post" class="obrazac zahtev-obrazac">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="radnja" value="saglasnost">
+                {% if not moja %}<button class="dugme" name="odluka" value="da">Prihvatam razmenu kontakata</button>{% endif %}
+                {% if moja is not false %}<button class="dugme" name="odluka" value="ne">{{ "Povlačim saglasnost" if moja else "Odbijam razmenu kontakata" }}</button>{% endif %}
+            </form>
+            {% endif %}
+        </article>
+        {% if predaja %}
+        <article class="kartica zahtev-kartica">
+            <h2>{{ statusi[predaja.status_primopredaje] }}</h2>
+            {% if not obe %}
+            <p>Dogovor i dosadašnje potvrde ostaju sačuvani dok čekate obostranu saglasnost.</p>
+            {% else %}
+            {% if predaja.termin_predaje %}
+            <p class="zahtev-tekst">{{ predaja.mesto_predaje }} · {{ predaja.termin_predaje.strftime('%d.%m.%Y. %H:%M') }}</p>
+            <p>Vlasnik – {{ "potvrdio" if predaja.potvrda_vlasnika else "čeka se potvrda" }}</p>
+            <p>Pronalazač – {{ "potvrdio" if predaja.potvrda_pronalazaca else "čeka se potvrda" }}</p>
+            {% endif %}
+            {% if kraj %}
+            <p>Obe prijave su zatvorene {{ predaja.datum_zatvaranja.strftime('%d.%m.%Y. u %H:%M') }}.</p>
+            {% else %}
+            {% if not predaja.potvrda_vlasnika and not predaja.potvrda_pronalazaca %}
+            {{ obrazac(predaja.mesto_predaje or '', predaja.termin_predaje.strftime('%Y-%m-%dT%H:%M') if predaja.termin_predaje else '') }}
+            {% endif %}
+            {% if predaja.termin_predaje and sada < predaja.termin_predaje %}
+            <p>Osvežite stranicu u dogovoreno vreme da biste potvrdili predaju.</p>
+            {% elif predaja.termin_predaje and not (predaja.potvrda_vlasnika if vlasnik else predaja.potvrda_pronalazaca) %}
+            <form method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="dugme" name="radnja" value="potvrda">Potvrđujem da je predmet predat</button>
+            </form>
+            {% endif %}
+            {% endif %}
+            {% endif %}
+        </article>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

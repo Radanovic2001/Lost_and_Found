@@ -17,6 +17,9 @@
             <p class="zahtev-datum">Podnet: {{ zahtev.datum_zahteva.strftime('%d.%m.%Y. %H:%M') }}</p>
             <h2>Obrazloženje</h2>
             <p class="zahtev-tekst">{{ zahtev.opis_zahteva }}</p>
+            {% if zahtev.status_zahteva == "ODOBREN" %}
+            <a class="dugme" href="{{ url_for('primopredaje.detalji', zahtev_id=zahtev.zahtev_id) }}">Saglasnost i primopredaja</a>
+            {% endif %}
             <h2>Dostavljeni dokazi</h2>
             <ul class="dokazi-privatni">
                 {% for dokaz in dokazi_po_zahtevu[zahtev.zahtev_id] %}

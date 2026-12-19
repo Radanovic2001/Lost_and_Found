@@ -13,7 +13,7 @@ Projekat se izrađuje u okviru predmeta Razvoj softvera na Ekonomskom fakultetu 
 
 ## Šta radi aplikacija
 
-Faze 0–7 obuhvataju naloge, dve uloge, prijave izgubljenih i pronađenih predmeta, pretragu i podudarnosti, podnošenje zahteva i dokaza, administratorsku obradu i obrazložene odluke, konkurentske zahteve i sporove. Korisnici vide ažurirane statuse i mogu dostaviti dodatne dokaze tokom obrade ili spora. Razmena kontakata, saglasnosti i primopredaja planirane su za narednu fazu.
+Faze 0–8 obuhvataju naloge, dve uloge, prijave izgubljenih i pronađenih predmeta, pretragu i podudarnosti, podnošenje zahteva i dokaza, administratorsku obradu i obrazložene odluke, konkurentske zahteve i sporove. Korisnici vide ažurirane statuse i mogu dostaviti dodatne dokaze tokom obrade ili spora. Posle odobrenja korisnici odlučuju o razmeni kontakata, dogovaraju predaju i pojedinačno potvrđuju da je predmet predat.
 
 ## Prvo pokretanje u Windows CMD terminalu
 
@@ -92,7 +92,10 @@ Za čist početak koristite **zasebnu kopiju projekta bez instance i .venv**. Po
 5. Za demonstraciju odbijanja povežite posebne probne prijave različitih predmeta pa odbijte taj par. Odbijena veza ostaje u istoriji. Prekinite i ponovo pokrenite aplikaciju, prijavite se i proverite trajnost zapisa.
 6. Ana šalje zahtev za potencijalnu podudarnost i unosi obrazloženje i dokaz. Mira otvara administratorsku tablu, bira „Zahtevi za preuzimanje“, pregleda zahtev i dokaze, a zatim ga preuzima u obradu.
 7. Mira može da pokrene spor uz obrazloženje. Ana vidi status i razlog spora u „Mojim zahtevima“ i može dodati dokaz. Administrator obrazlaže rešenje spora; zahtev se vraća u obradu.
-8. Ako za iste prijave postoje konkurentski zahtevi, administrator ih preuzima i za svaki donosi pojedinačnu obrazloženu odluku. Zahtev se ne može odobriti dok postoje aktivni konkurentski zahtevi ili otvoreni relevantni sporovi. Odobrenjem se potvrđuje podudarnost i obe prijave prelaze u proces preuzimanja. Saglasnosti, razmena kontakata i primopredaja nisu deo ove faze.
+8. Ako za iste prijave postoje konkurentski zahtevi, administrator ih preuzima i za svaki donosi pojedinačnu obrazloženu odluku. Zahtev se ne može odobriti dok postoje aktivni konkurentski zahtevi ili otvoreni relevantni sporovi. Odobrenjem se potvrđuje podudarnost i obe prijave prelaze u proces preuzimanja.
+9. U dva odvojena pregledača otvorite „Primopredaje“ kao vlasnik i pronalazač. Otvorite isti zahtev. Prvo prihvatite razmenu na jednom nalogu i odbijte je na drugom. Proverite da kontakti nisu vidljivi. Zatim prihvatite na drugom nalogu i osvežite prvi prikaz.
+10. Unesite mesto i termin prema lokalnom vremenu servera. Za probu izaberite tekući minut. Potvrdite predaju na jednom nalogu. Povucite saglasnost i proverite da drugi nalog posle osvežavanja nema pristup kontaktu i potvrdi. Ponovo prihvatite razmenu. Prva potvrda ostaje sačuvana.
+11. Potvrdite predaju na drugom nalogu. Proverite zatvaranje obe prijave i prikaz „Završena“ u detaljima zahteva kod administratora. Za Fazu 8 nisu potrebne izmene šeme postojeće baze iz Faze 7.
 
 ## Dokumentacija i ograničenja
 
@@ -107,5 +110,7 @@ Lokalni studentski projekat nema ograničavanje pokušaja prijave, potvrdu email
 ## Evidencija korišćenja AI
 
 U Fazi 7 AI je pomogao u administratorskoj obradi zahteva, proverama konkurentskih zahteva, sporovima, validaciji, testovima i pratećoj dokumentaciji.
+
+U Fazi 8 AI je pomogao pri izradi ruta, prikaza i testova za saglasnosti i primopredaju, proveri transakcija i pripremi objašnjenja za odbranu.
 
 AI je pomogao u automatizaciji lokalne konfiguracije, proveri istovremenog pokretanja i izolaciji testova. AI je pomogao u dopuni registracije obe uloge, proveri blokade, skrivenog unosa i prilagođavanju testova. AI je pomoć pri planiranju, proveri dokumentacije, izradi koda, testiranju i objašnjavanju rešenja. U migraciji je prilagodio konfiguraciju, ograničenja, pretragu i transakcije, testove i uputstva. Tim pregleda izmene, ponavlja demonstraciju i samostalno objašnjava kod. Za predaju pripremiti zaseban AI statement prema uputstvu fakulteta. [Detaljnija evidencija prethodnih faza](docs/odbrana.md#evidencija-korišćenja-veštačke-inteligencije).

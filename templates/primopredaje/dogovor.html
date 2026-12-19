@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Dogovor o predaji{% endblock %}
+{% macro obrazac(mesto, vreme, greska=false) %}
+<form method="post" class="obrazac zahtev-obrazac">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="radnja" value="dogovor">
+    <label class="polje">Mesto predaje<input name="mesto" required maxlength="200" value="{{ mesto }}"></label>
+    <label class="polje">Termin predaje<input name="termin" type="datetime-local" required value="{{ vreme }}"></label>
+    {% if greska %}<p role="alert">Unesite mesto sa najviše 200 štampivih znakova i ispravan datum i vreme.</p>{% endif %}
+    <button class="dugme">Sačuvaj dogovor</button>
+</form>
+{% endmacro %}
+{% block content %}
+<section class="prijave"><h1>Dogovor o predaji</h1>{{ obrazac(mesto, vreme, greska) }}</section>
+{% endblock %}

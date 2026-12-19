@@ -227,3 +227,31 @@ U fazi 0 AI asistent je uporedio ER dijagram sa dokumentacijom i izdvojio otvore
 U fazi 1 AI asistent je pripremio Flask aplikaciju, šablone, stilove i uputstvo za pokretanje. Napisao je i izvršio devet testova. Članovi tima treba da pregledaju kod i samostalno provere pokretanje i testove.
 
 Tokom revizije faza 0 i 1 asistent je uskladio dokumentaciju sa smernicama tima, pripremio plan MariaDB veze, uključio Flask-WTF, dodao tri CSRF testa i proverio rute. Ova evidencija je osnova za zaseban AI statement prema šablonu fakulteta pri konačnoj predaji. Oba člana treba da razumeju sav predati kod.
+
+## Faza 8 – od odobrenja do zatvaranja prijava
+
+### app.py i routes/zahtevi.py
+
+Funkcija create_app registruje Blueprint primopredaje, pa testna i lokalna aplikacija imaju iste putanje. Funkcija stanje_primopredaje prima broj zahteva i brojeve oba učesnika. Za svakog čita SAGLASNOST po složenom ključu. Rečnik odluke povezuje broj učesnika sa None (još nema odluke), False (odbijena ili povučena saglasnost) ili True (prihvaćena). Upit po jedinstvenom zahtev_id vraća jednu primopredaju ili None. Funkcija vraća rečnik i zapis. admin_detalj prosleđuje samo vrednosti odluka redom za vlasnika i pronalazača i naziv statusa primopredaje. Administrator iz zahteva ostaje evidentiran u PRIMOPREDAJA.korisnik_id.
+
+### routes/primopredaje.py
+
+1. lista iz sesije dobija broj korisnika. Podupit moje bira brojeve njegovih prijava. Spajanje ZAHTEV i PODUDARNOST pronalazi odobrene zahteve čija je izgubljena ili pronađena prijava u tom skupu. Rezultat se prikazuje po opadajućem broju zahteva. Tako i pronalazač vidi predmet bez pristupa tuđim dokazima.
+2. detalji prima zahtev_id iz putanje. Za POST poziva zapocni_promenu koja završava prethodno čitanje, pokreće BEGIN IMMEDIATE i ponovo proverava nalog. SQLite dozvoljava jednog pisca u datom trenutku. Drugi pisac čeka pa čita potvrđene izmene prvog. Tokom popunjavanja obrasca nema otvorene transakcije upisa. ucitaj_zahtev po ključevima čita zahtev, podudarnost i obe prijave. Broj iz sesije mora odgovarati jednom od podnosilaca, inače sledi 403. Nepostojeći zahtev daje 404.
+3. proveri_proces proverava odobrenje, administratora, potvrđenu vezu, različite učesnike i statuse prijava. Za završen zapis očekuje zatvorene prijave. povezani_zahtevi bira sve zahteve koji dele jednu od prijava. Svaki drugi mora biti odbijen. Upit nad SPOR traži prvi otvoreni spor za bilo koji od tih zahteva. Konflikt poništava transakciju i vraća 409. Rešen spor vraća zahtev u obradu, pa je i dalje potrebno zasebno odobrenje.
+4. GET vraća HTML. Samo kada su obe odluke potvrdne, preko veze druge prijave sa KORISNIK učitava se kontakt za prikaz. Zaglavlje Cache-Control sa vrednošću no-store sprečava keširanje odgovora. Povlačenje važi pri sledećem čitanju. Već prikazane podatke aplikacija ne može opozvati.
+5. saglasnost prevodi da ili ne u logičku vrednost. Nepoznat izbor daje 400. Za postojeći ključ menja odluku, a za novi dodaje red. Model vodi vreme odluke. Kada su obe vrednosti True i nema zapisa predaje, dodaje se jedna primopredaja. Složeni primarni ključ i jedinstvenost zahtev_id u tabeli primopredaje dodatno sprečavaju duplikate.
+6. Grana dogovor proverava obe saglasnosti i odsustvo potvrda. Uklanja rubne razmake mesta, proverava dužinu od 1 do 200 štampivih znakova i pretvara lokalni datum i vreme iz obrasca u datetime. Greška vraća obrazac sa statusom 422. Uspeh menja mesto, termin i status u DOGOVORENA. Prošli termin se može menjati do prve potvrde.
+7. potvrdi poredi trenutak na serveru sa terminom. Nedostajući dogovor, ranija ili ponovljena potvrda daju 409. Identitet iz sesije određuje koju potvrdu upisati. Prva zaključava dogovor i postavlja CEKA_POTVRDU. Druga postavlja ZAVRSENA, vreme zatvaranja i ZATVORENA na obe prijave. Funkcije potvrdi i saglasnost vraćaju poruku. detalji potvrđuje sve izmene jednim commit-om i vraća 303 ka osveženom prikazu. SQLAlchemyError pokreće rollback i postojeći obrađivač vraća 503.
+
+### Šabloni i primer
+
+base.html i paneli/korisnik.html vode na primopredaje/lista.html. zahtevi/lista.html povezuje odobreni zahtev sa primopredaje/detalji.html. Uslovi za prikaz koriste moja, obe, vlasnik i kraj. Makro u primopredaje/dogovor.html koristi isti obrazac pri unosu i ispravci greške. Svaki POST šalje CSRF token. zahtevi/admin_detalji.html prikazuje statuse bez komandi za učesnike.
+
+Ana je izgubila sat, a Iva ga je pronašla. Za odobren zahtev 12 Ana prihvata razmenu, Iva odbija i kontakti su skriveni. Kada Iva prihvati, nastaje jedna primopredaja. Ana unosi hol fakulteta i 14 časova. U 13.59 server odbija potvrdu. U 14 časova Iva potvrđuje pa povlači saglasnost. Ana ne može završiti predaju. Posle ponovnog pristanka Ive nastavlja se isti zapis sa zaključanim dogovorom. Anina potvrda zatvara obe prijave. Zahtev ostaje odobren, veza potvrđena, a prethodno odbijeni zahtevi i veze ostaju odbijeni.
+
+### Testovi i provera na odbrani
+
+tests/test_obrada_zahteva.py izdvaja zajedničku pripremu u PodaciZahteva. tests/test_primopredaje.py koristi izolovanu testnu bazu i dva klijenta sa zasebnim sesijama. ThreadPoolExecutor pokreće dve niti, a Barrier ih zadržava dok obe ne budu spremne za slanje. Tako se proverava da posle konkurentnih upisa postoje dve odluke, jedna primopredaja i obe potvrde. Test greške zamenjuje commit funkcijom koja izvrši flush i izazove izuzetak. Baza posle rollback-a mora sadržati samo prvu potvrdu i obe otvorene prijave u procesu preuzimanja.
+
+Svih osam testova faze dalo je očekivane rezultate. Provereni su i pristup direktnom putanjom, CSRF, privatnost, odbijanje i promena odluke, neispravni datumi, dužina mesta, povlačenje posle prve potvrde, zabrana naknadnih promena, obrada spora i očuvanje nepovezane prijave. Nastavni materijali nisu bili dostupni za poređenje upotrebe niti i simulacije greške sa vežbama.

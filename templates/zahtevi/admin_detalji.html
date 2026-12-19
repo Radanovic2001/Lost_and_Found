@@ -4,6 +4,14 @@
 <section class="prijave usko">
     <a class="saznaj" href="{{ url_for('zahtevi.administratorski_zahtevi') }}">← Svi zahtevi</a>
     <h1>Zahtev #{{ zahtev.zahtev_id }}</h1>
+    {% if zahtev.status_zahteva == "ODOBREN" %}
+    <article class="kartica">
+        <h2>Primopredaja – {{ predaja_status }}</h2>
+        {% for odluka in saglasnosti %}
+        <p>Saglasnost {{ "vlasnika" if loop.first else "pronalazača" }} – {{ "nije data" if odluka is none else ("prihvaćena" if odluka else "odbijena") }}</p>
+        {% endfor %}
+    </article>
+    {% endif %}
     <span class="stanje zahtev-{{ zahtev.status_zahteva|lower }}">{{ statusi[zahtev.status_zahteva] }}</span>
     <article class="kartica zahtev-kartica">
         <p><strong>Podudarnost #{{ podudarnost.podudarnost_id }}</strong></p>
