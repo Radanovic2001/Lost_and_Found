@@ -16,7 +16,7 @@ from baza import zapocni_upis
 from models import Korisnik, db
 
 autentifikacija = Blueprint("autentifikacija", __name__)
-ZAUZET_EMAIL = "Nalog nije moguće kreirati sa ovom email adresom. Proverite podatke ili se prijavite."
+ZAUZET_EMAIL = "Nalog nije moguće kreirati sa ovom adresom e-pošte. Proverite podatke ili se prijavite."
 # I za nepoznatu adresu izvršavamo proveru približno istog trajanja.
 METOD_HESIRANJA = "pbkdf2:sha256:600000"
 PROBNI_HES = generate_password_hash(secrets.token_hex(32), method=METOD_HESIRANJA)
@@ -47,7 +47,7 @@ def validiraj_registraciju(podaci, lozinka, potvrda):
         if not 1 <= len(vrednost) <= 50 or not re.fullmatch(r"[^\W\d_]+(?:[ '’-][^\W\d_]+)*", vrednost):
             greske[polje] = "Unesite od 1 do 50 znakova. Koristite slova, razmak, crticu ili apostrof."
     if not ispravan_email(podaci["email"]):
-        greske["email"] = "Unesite ispravnu email adresu do 150 znakova."
+        greske["email"] = "Unesite ispravnu adresu e-pošte do 150 znakova."
     if not ispravan_telefon(podaci["telefon"]):
         greske["telefon"] = "Unesite 8–15 cifara, po želji sa početnim +, razmacima ili crticama."
     if not lozinka.strip() or not 10 <= len(lozinka) <= 30:
@@ -246,7 +246,7 @@ def prijavljivanje():
                 session["korisnik_id"] = korisnik.korisnik_id
                 g.korisnik = korisnik
                 return preusmeri_na_panel()
-        greska = "Email adresa ili lozinka nisu ispravni."
+        greska = "Adresa e-pošte ili lozinka nije ispravna."
     return render_template("autentifikacija/prijavljivanje.html", email=email, greska=greska)
 
 

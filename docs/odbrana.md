@@ -1,4 +1,4 @@
-# Odbrana faza 0–7
+# Odbrana projekta Lost & Found
 
 ## Faza 7 – obrada zahteva i sporovi
 
@@ -141,7 +141,7 @@ U routes/prijave.py funkcija `procitaj_filtere` čita samo dozvoljene GET parame
 
 `podeli` proverava parametar strana i poziva db.paginate. Stavke tekuće stranice su u items, ukupan broj u total. Neispravan format broja strane daje 400, nepostojeća naredna stranica 404. Prva može biti prazna. Kartice imaju do 12 stavki, administratorski spiskovi po 15. Šablon delovi/paginacija.html koristi iter_pages za brojeve i čuva odobrene filtere i argumente putanje. U delovi/filteri_prijava.html novi GET obrazac ne prenosi staru stranicu.
 
-Korisnička pretraga prvo bira samo brojeve aktivnih prijava. `javne_prijave` za te brojeve ili za parove učesnika čita samo broj, tip, kategoriju, datum događaja, naziv i mesto. Rečnik po broju omogućava spajanje sa parovima bez pojedinačnog upita za svaku karticu. Isti ograničeni prikaz važi i za sopstveni predmet na tim stranicama. Privatni detalji su i dalje dostupni vlasniku iz njegovih prijava. Email, telefon, opis, ime i identifikator drugog korisnika nisu deo javnih rezultata.
+Korisnička pretraga prvo bira samo brojeve aktivnih prijava. `javne_prijave` za te brojeve ili za parove učesnika čita samo broj, tip, kategoriju, datum događaja, naziv i mesto. Rečnik po broju omogućava spajanje sa parovima bez pojedinačnog upita za svaku karticu. Isti ograničeni prikaz važi i za sopstveni predmet na tim stranicama. Privatni detalji su i dalje dostupni vlasniku iz njegovih prijava. Adresa e-pošte, telefon, opis, ime i identifikator drugog korisnika nisu deo javnih rezultata.
 
 `javni_tekst` u SQL CASE vraća NULL za sumnjiva polja. REGEXP prepoznaje @, uobičajene adrese sajtova i nizove sa najmanje šest cifara čak i sa separatorima. instr uz EXISTS proverava i puno ime podnosioca u oba redosleda. `javna_kategorija` nepoznate kategorije svrstava u Ostalo. Isti izrazi se primenjuju **pre brojanja i paginacije** u WHERE uslovima. Zato skriveni deo naziva ili mesta ne utiče na pogotke. Opis i identitet nemaju korisnički filter. U obrascu prijave Python re odbija očigledne kontakte u nazivu i mestu, a SQL zaštita pokriva i ranije zapise.
 
@@ -255,3 +255,37 @@ Ana je izgubila sat, a Iva ga je pronašla. Za odobren zahtev 12 Ana prihvata ra
 tests/test_obrada_zahteva.py izdvaja zajedničku pripremu u PodaciZahteva. tests/test_primopredaje.py koristi izolovanu testnu bazu i dva klijenta sa zasebnim sesijama. ThreadPoolExecutor pokreće dve niti, a Barrier ih zadržava dok obe ne budu spremne za slanje. Tako se proverava da posle konkurentnih upisa postoje dve odluke, jedna primopredaja i obe potvrde. Test greške zamenjuje commit funkcijom koja izvrši flush i izazove izuzetak. Baza posle rollback-a mora sadržati samo prvu potvrdu i obe otvorene prijave u procesu preuzimanja.
 
 Svih osam testova faze dalo je očekivane rezultate. Provereni su i pristup direktnom putanjom, CSRF, privatnost, odbijanje i promena odluke, neispravni datumi, dužina mesta, povlačenje posle prve potvrde, zabrana naknadnih promena, obrada spora i očuvanje nepovezane prijave. Nastavni materijali nisu bili dostupni za poređenje upotrebe niti i simulacije greške sa vežbama.
+
+## Vodič za odbranu po odgovornostima
+
+Redosled izlaganja prati [demonstraciju](demonstracija.md). Podela odgovornosti potiče iz plana tima. Za pojedinačne upite i grananja pogledajte i objašnjenja po fazama u ovom dokumentu.
+
+### Zajednički deo – od HTTP zahteva do baze
+
+U app.py poziv create_app(testiranje=False) vraća Flask aplikaciju. Pre registracije ruta bira režim rada, inicijalizuje bazu, ključeve i CSRFProtect. Blueprint okuplja rute za jednu funkcionalnost. GET čita podatke i render_template spaja Jinja šablon sa vrednostima. POST šalje obrazac sa tokenom. Posle uspešnog upisa odgovor 303 upućuje pregledač na GET, pa osvežavanje stranice ne ponavlja upis.
+
+U routes/autentifikacija.py proveravamo lozinku prema hešu. U sesiji su identifikator i vreme aktivnosti. ucitaj_korisnika po ključu čita nalog u g.korisnik, a posle 3.600 sekundi neaktivnosti čisti sesiju. proveri_pristup poredi ulogu. Vlasništvo nad konkretnim zapisom proverava sama ruta. Primer za odbranu je izmena sopstvene prijave u poređenju sa pristupom tuđoj prijavi sa istom korisničkom ulogom.
+
+**Zašto ponovo čitamo podatke?** Dok je obrazac otvoren, drugi učesnik može promeniti stanje. zapocni_promenu završava ranije čitanje, preko baza.py traži BEGIN IMMEDIATE i učitava nalog ponovo. Tek tada proveravamo povezane zapise. commit potvrđuje celinu, rollback poništava nepotvrđene izmene. SQLite aktivira strane ključeve za svaku novu konekciju u pripremi_vezu. CHECK proverava dozvoljene vrednosti. Probajte da objasnite razliku između pogrešnog stranog ključa i pogrešnog statusa.
+
+### Matijin deo – prijave i podudarnosti
+
+U routes/prijave.py kreiraj_prijavu(tip) dobija tip iz rute. procitaj_obrazac proverava unos. U novom redu korisnik_id dolazi iz naloga. Za javnu pretragu procitaj_filtere čita GET parametre, primeni_filtere sužava upit, a podeli izdvaja stranicu rezultata. javne_prijave vraća dozvoljena polja za izabrane brojeve. Pokažite da detalji iz „Moje prijave“ sadrže privatni opis koji nije dostupan u javnom rezultatu.
+
+promeni_prijavu(prijava_id, brisanje) razlikuje izmenu od fizičkog brisanja. Ana može obrisati probni duplikat dok je aktivan i nema zavisne zapise. Kada administrator poveže prijavu, ona ostaje u bazi. Zatvaranje prilikom predaje samo menja status.
+
+**Zašto dva strana ključa prema PRIJAVA?** U routes/podudarnosti.py kandidati polaze od jedne prijave i nude odgovarajuće prijave suprotnog tipa. Poređenje proverava par i potpisuje prikazane podatke. Prilikom slanja proverava se da su i dalje važeći. Jedan ključ označava gubitak, drugi pronalazak. Podnosioci se čitaju iz te dve prijave. Korisnik evidentiran na samoj podudarnosti je administrator.
+
+### Tarin deo – od zahteva do dve potvrde
+
+U routes/zahtevi.py podneti_zahtev(podudarnost_id) proverava vlasnika gubitka, dostupnost para i dokaz. flush dodeljuje broj zahteva za DOKAZ pre zajedničkog commit-a. U slučaju greške ne ostaje zahtev bez početnog dokaza. Administrator preuzima zahtev. povezani_zahtevi pronalazi sve zahteve čije veze dele makar jednu prijavu. Zato u primeru sa dva gubitka i jednim pronalaskom ne mogu biti odobrena oba zahteva.
+
+**Da li rešen spor znači odobren zahtev?** Rešenje vraća zahtev u obradu. Administrator obrazlaže odluku zasebno. Posle odobrenja korisnik_id zahteva označava administratora. U SAGLASNOST isti naziv označava učesnika. Par ključeva zahtev_id i korisnik_id čuva po jednu odluku svakog učesnika. U PRIMOPREDAJA jedinstveni zahtev_id sprečava dupliranje predaje.
+
+U routes/primopredaje.py detalji proverava učesnike i stanje pre prikaza kontakta ili upisa. potvrdi utvrđuje ulogu u predaji preko vlasništva prijave. Ako Iva potvrdi pa Ana povuče saglasnost, prva potvrda se čuva. Posle ponovnog pristanka Anina potvrda završava primopredaju i zatvara obe prijave. Objasnite šta bi se dogodilo kada bi svaka prijava imala zaseban commit.
+
+### Kako pokazati proveru Faze 9
+
+U tests/test_integracija.py setUp usmerava Flask u privremeni folder. patch privremeno zamenjuje samo izbor putanje radi izolacije. addCleanup zatvara konekcije pre uklanjanja tog privremenog foldera. nalog vraća zaseban testni klijent za svaku osobu. posalji učitava stranicu, proverava cilj obrasca ako je posebno naveden, čita CSRF token i vraća putanju preusmerenja. Iz putanja dobijamo stvarne brojeve prijava, para i zahteva. Završni SELECT čita statuse obe prijave i jedini zapis primopredaje radi provere datuma. Drugi test prolazi kroz url_map i očekuje HTTP 400 za svaki POST bez tokena.
+
+U static/css/style.css telo stranice je kontejner za merenje širine. Jedinica cqw predstavlja jedan procenat širine tog kontejnera. Uvodna sekcija zauzima 100cqw, pa u širinu ne uključuje klizač. Cilj je prikaz pune pozadine bez vodoravnog pomeranja.

@@ -55,7 +55,7 @@ Otvorite [početnu stranicu](http://127.0.0.1:5000/). Zaustavite server sa Ctrl+
 Prvo pokretanje aplikacije ili init-db kreira `instance/konfiguracija.json`. Svaki član tima dobija svoj SECRET_KEY i zaseban administratorski kod od 16 nasumičnih slova i cifara. Oba ostaju ista posle ponovnog pokretanja. Fajl je privatan i čuva tajne u čitljivom obliku. Ne prikazujte ga na projektoru, ne šaljite ga, ne dodajte ga u Git i ne delite folder instance. Čuvajte privatnu rezervnu kopiju. Ako je fajl oštećen, vratite ispravnu kopiju ili proverite dozvole. Brisanje fajla dovodi do generisanja novih vrednosti pri narednom pokretanju i poništava ranije sesije i potpise poređenja.
 
 - **Običan korisnik** — na [registraciji](http://127.0.0.1:5000/registracija) ostavite podrazumevani izbor, popunite kontaktna polja, unesite dvaput lozinku od 10 do 30 znakova, pa se prijavite.
-- **Administrator** — vlasnik lokalne instalacije u VS Code Exploreru privatno otvara instance → konfiguracija.json i kopira samo vrednost ADMIN_REGISTRATION_CODE bez navodnika. Zatvorite fajl pre prezentacije. Na istom obrascu izaberite Administrator i unesite kod uz ostale podatke. Za prijavljivanje koristite email i lozinku naloga. Možete registrovati više administratora sa različitim adresama. Komanda `python -m flask --app app kreiraj-administratora` ostaje opciona za prvog administratora.
+- **Administrator** — vlasnik lokalne instalacije u VS Code Exploreru privatno otvara instance → konfiguracija.json i kopira samo vrednost ADMIN_REGISTRATION_CODE bez navodnika. Zatvorite fajl pre prezentacije. Na istom obrascu izaberite Administrator i unesite kod uz ostale podatke. Za prijavljivanje koristite adresu e-pošte i lozinku naloga. Možete registrovati više administratora sa različitim adresama. Komanda `python -m flask --app app kreiraj-administratora` ostaje opciona za prvog administratora.
 
 Pet neuspeha sa iste IP adrese u 15 minuta blokira proveru koda na 15 minuta od petog pokušaja. HTTP 429 sadrži Retry-After u sekundama. Evidencija važi samo u jednom procesu i nestaje po gašenju.
 
@@ -77,7 +77,7 @@ Testovi sami pripremaju `instance/lost_and_found_test.db` i privremene testne fa
 
 ## Ponovljiva demonstracija
 
-Za čist početak koristite **zasebnu kopiju projekta bez instance i .venv**. Pokrenite aplikaciju uz administratorski kod i koristite izmišljene podatke. Za svaki nalog odaberite novu probnu lozinku koju ne objavljujete. Za sledeće izvođenje možete upotrebiti drugi čist folder ili promeniti sufiks email adresa i nazive predmeta. Ne brišite povezane zapise.
+Za čist početak koristite **zasebnu kopiju projekta bez instance i .venv**. Pokrenite aplikaciju uz administratorski kod i koristite izmišljene podatke. Za svaki nalog odaberite novu probnu lozinku koju ne objavljujete. Za sledeće izvođenje možete upotrebiti drugi čist folder ili promeniti sufiks adresa e-pošte i nazive predmeta. Ne brišite povezane zapise.
 
 | Ime i prezime | Email | Telefon | Način kreiranja |
 | --- | --- | --- | --- |
@@ -99,15 +99,21 @@ Za čist početak koristite **zasebnu kopiju projekta bez instance i .venv**. Po
 
 ## Dokumentacija i ograničenja
 
+- [Detaljna i skraćena demonstracija](docs/demonstracija.md)
+- [Provere i ograničenja Faze 9](docs/testiranje.md)
+- [Nacrt izjave o korišćenju AI za pregled oba člana](docs/ai-statement-nacrt.md)
+
 - [SQLite, provere, transakcije i uputstvo za Taru](docs/migracija-sqlite.md)
 - [Odbrana funkcionalnosti faza 0–7](docs/odbrana.md)
 - [Opis projekta i podela rada](docs/opis-projekta.md)
 - [Poslovna pravila](docs/poslovna-pravila.md)
 - [ER dijagram](docs/er-model.png) i [relacioni model](docs/relacioni-model.md)
 
-Lokalni studentski projekat nema ograničavanje pokušaja prijave, potvrdu email adrese, resetovanje lozinke ni produkciono podešavanje HTTPS-a. Ne koristite stvarne lične podatke. Slobodan tekst ne može se pouzdano anonimizovati. Ne delite aktivni SQLite fajl preko mrežnog ili sinhronizovanog direktorijuma. Git prenosi kod i dokumentaciju. Svako pokreće init-db lokalno.
+Lokalni studentski projekat nema ograničavanje pokušaja prijave, potvrdu adrese e-pošte, resetovanje lozinke ni produkciono podešavanje HTTPS-a. Ne koristite stvarne lične podatke. Slobodan tekst ne može se pouzdano anonimizovati. Ne delite aktivni SQLite fajl preko mrežnog ili sinhronizovanog direktorijuma. Git prenosi kod i dokumentaciju. Svako pokreće init-db lokalno.
 
 ## Evidencija korišćenja AI
+
+U Fazi 9 AI asistent je proveravao vezu poslovnih procesa, pokretanje i prikaz, pripremio integracione provere, ispravke teksta i širine početne stranice i nacrte dokumenata. Članovi tima treba da pregledaju i potvrde konačnu izjavu.
 
 U Fazi 7 AI je pomogao u administratorskoj obradi zahteva, proverama konkurentskih zahteva, sporovima, validaciji, testovima i pratećoj dokumentaciji.
 

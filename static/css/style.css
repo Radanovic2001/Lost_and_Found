@@ -19,6 +19,8 @@
 * { box-sizing: border-box; }
 body {
     margin: 0;
+    /* Širina sadržaja bez prostora koji zauzima vertikalni klizač. */
+    container-type: inline-size;
     background: var(--slonovaca);
     color: var(--tekst);
     font: 1rem/1.55 "Segoe UI", Arial, sans-serif;
@@ -111,9 +113,9 @@ nav.navigacija .dugme { padding: 9px 20px; font-size: 1.125rem; font-weight: 500
 
 /* Početna */
 .hero {
-    width: 100vw;
+    width: 100cqw;
     min-height: clamp(500px, 53vw, 640px);
-    margin-left: calc(50% - 50vw);
+    margin-left: calc(50% - 50cqw);
     display: flex;
     align-items: center;
     padding: clamp(42px, 6vw, 82px) max(5vw, calc((100vw - 1200px) / 2));

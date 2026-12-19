@@ -238,7 +238,7 @@ Zadužen je za proces preuzimanja predmeta:
 - Evidentiranje primopredaje.
 - Završetak procesa preuzimanja.
 
-Administratorska obrada zahteva i sporovi implementirani su u Fazi 7. Razmena kontakt podataka, saglasnosti i primopredaja ostaju za narednu fazu.
+Administratorska obrada zahteva i sporovi implementirani su u Fazi 7. Faza 8 obuhvata saglasnosti, razmenu podataka za kontakt i primopredaju.
 
 Članovi tima zajednički rade na autentifikaciji, strukturi baze podataka, dizajnu aplikacije, povezivanju funkcionalnosti, testiranju i dokumentaciji.
 

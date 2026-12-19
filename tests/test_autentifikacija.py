@@ -456,7 +456,7 @@ class TestAutentifikacije(unittest.TestCase):
         self.registruj()
         for unos in ({}, podaci(), dict(self.unos, lozinka=secrets.token_hex(10))):
             odgovor = self.posalji("/prijavljivanje", unos)
-            self.assertIn(b"Email adresa ili lozinka nisu ispravni.", odgovor.data)
+            self.assertIn("Adresa e-pošte ili lozinka nije ispravna.", odgovor.text)
             with self.klijent.session_transaction() as sesija:
                 self.assertNotIn("korisnik_id", sesija)
 
