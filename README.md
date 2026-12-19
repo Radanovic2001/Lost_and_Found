@@ -13,7 +13,7 @@ Projekat se izrađuje u okviru predmeta Razvoj softvera na Ekonomskom fakultetu 
 
 ## Šta radi aplikacija
 
-Faze 0–5 obuhvataju naloge, dve uloge, unos izgubljenih i pronađenih predmeta, pregled, izmenu i dozvoljeno fizičko brisanje, pretragu, filtriranje i administriranje podudarnosti. Matija radi na prijavama i podudarnostima. Tara preuzima proces preuzimanja. Zahtevi, dokazi, sporovi, saglasnosti i primopredaja još nemaju korisničke rute.
+Faze 0–6 obuhvataju naloge, dve uloge, prijave izgubljenih i pronađenih predmeta, pretragu i podudarnosti, kao i korisničko podnošenje zahteva za preuzimanje sa prvim dokazom i pregledom statusa sopstvenih zahteva. Matija radi na prijavama i podudarnostima. Tara razvija proces preuzimanja. Administratorska obrada zahteva, sporovi, saglasnosti i primopredaja još nisu implementirani.
 
 ## Prvo pokretanje u Windows CMD terminalu
 

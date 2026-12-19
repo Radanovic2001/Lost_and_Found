@@ -15,6 +15,7 @@ from routes.autentifikacija import (ZAUZET_EMAIL, autentifikacija, sacuvaj_nalog
 from routes.paneli import paneli
 from routes.prijave import prijave
 from routes.podudarnosti import podudarnosti
+from routes.zahtevi import zahtevi
 from routes.main import main
 
 
@@ -42,6 +43,7 @@ def create_app(testiranje=False):
     app.register_blueprint(paneli)
     app.register_blueprint(prijave)
     app.register_blueprint(podudarnosti)
+    app.register_blueprint(zahtevi)
 
     @app.after_request
     def privatni_odgovor(odgovor):

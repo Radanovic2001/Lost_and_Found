@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Moji zahtevi · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="prijave">
+    <span class="oznaka">Moje aktivnosti</span>
+    <h1>Moji zahtevi</h1>
+    <div class="mreza-kartica zahtevi-mreza">
+        {% for zahtev in zahtevi %}
+        <article class="kartica zahtev-kartica">
+            <div class="zahtev-kartica-vrh">
+                <strong>Zahtev #{{ zahtev.zahtev_id }}</strong>
+                <span class="stanje zahtev-{{ zahtev.status_zahteva|lower }}">{{ statusi[zahtev.status_zahteva] }}</span>
+            </div>
+            <p><strong>Podudarnost #{{ zahtev.podudarnost_id }}</strong></p>
+            <p>Izgubljen predmet: {{ zahtev.podudarnost.izgubljena_prijava.naziv_predmeta }}</p>
+            <p>Pronađen predmet: {{ javni_pronalasci[zahtev.podudarnost.pronadjena_prijava_id].naziv_predmeta or "Naziv je skriven radi privatnosti." }}</p>
+            <p class="zahtev-datum">Podnet: {{ zahtev.datum_zahteva.strftime('%d.%m.%Y. %H:%M') }}</p>
+            <h2>Obrazloženje</h2>
+            <p class="zahtev-tekst">{{ zahtev.opis_zahteva }}</p>
+            <h2>Dostavljeni dokazi</h2>
+            <ul class="dokazi-privatni">
+                {% for dokaz in dokazi_po_zahtevu[zahtev.zahtev_id] %}
+                <li><strong>{{ dokaz.vrsta_dokaza }}</strong><br>{{ dokaz.opis_dokaza }}</li>
+                {% else %}
+                <li>Za ovaj zahtev nema evidentiranih dokaza.</li>
+                {% endfor %}
+            </ul>
+        </article>
+        {% else %}
+        <p class="profil">Još niste podneli zahtev za preuzimanje.</p>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

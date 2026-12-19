@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Zahtev za preuzimanje · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="prijave usko">
+    <a class="saznaj" href="{{ url_for('podudarnosti.detalji_podudarnosti', broj=podudarnost.podudarnost_id) }}">← Nazad na podudarnost #{{ podudarnost.podudarnost_id }}</a>
+    <h1>Zahtev za preuzimanje</h1>
+    <article class="kartica zahtev-predmet">
+        <span class="oznaka">Potencijalna podudarnost #{{ podudarnost.podudarnost_id }}</span>
+        <p><strong>Izgubljen predmet:</strong> {{ gubitak.naziv_predmeta }} · {{ gubitak.vrsta_predmeta }}</p>
+        <p><strong>Pronađen predmet:</strong> {{ pronalazak_javni.naziv_predmeta or "Naziv je skriven radi privatnosti." }} · {{ pronalazak_javni.vrsta_predmeta }}</p>
+    </article>
+    <form class="obrazac zahtev-obrazac" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <p>Opišite zašto smatrate da je predmet vaš i navedite dokaz koji može pomoći u proveri vlasništva.</p>
+        <label class="polje">Obrazloženje zahteva
+            <textarea required name="opis_zahteva" rows="4" minlength="10" maxlength="2000" aria-invalid="{{ 'true' if greske.opis_zahteva else 'false' }}">{{ podaci.opis_zahteva }}</textarea>
+            <small class="{{ 'greska-polja' if greske.opis_zahteva }}">{{ greske.opis_zahteva or "Od 10 do 2.000 znakova." }}</small>
+        </label>
+        <h2>Dokaz o vlasništvu</h2>
+        <label class="polje">Vrsta dokaza
+            <input required name="vrsta_dokaza" maxlength="100" value="{{ podaci.vrsta_dokaza }}" aria-invalid="{{ 'true' if greske.vrsta_dokaza else 'false' }}" placeholder="Na primer: karakteristična osobina">
+            <small class="{{ 'greska-polja' if greske.vrsta_dokaza }}">{{ greske.vrsta_dokaza or "Od 1 do 100 znakova." }}</small>
+        </label>
+        <label class="polje">Opis dokaza
+            <textarea required name="opis_dokaza" rows="4" minlength="10" maxlength="2000" aria-invalid="{{ 'true' if greske.opis_dokaza else 'false' }}" placeholder="Unesite osobinu ili podatak poznat vlasniku.">{{ podaci.opis_dokaza }}</textarea>
+            <small class="{{ 'greska-polja' if greske.opis_dokaza }}">{{ greske.opis_dokaza or "Od 10 do 2.000 znakova." }}</small>
+        </label>
+        <button class="dugme">Pošalji zahtev</button>
+        <p><a href="{{ url_for('podudarnosti.detalji_podudarnosti', broj=podudarnost.podudarnost_id) }}">Odustani</a></p>
+    </form>
+</section>
+{% endblock %}

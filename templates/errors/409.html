@@ -3,8 +3,17 @@
 {% block content %}
 <section class="greska">
     <strong>409</strong>
+    {% if poruka == "Za ovu podudarnost već imate aktivan zahtev." %}
+    <h1>Podnošenje novog zahteva za istu podudarnost nije moguće.</h1>
+    <p>Za ovu podudarnost već imate aktivan zahtev. Za druge odgovarajuće podudarnosti možete podneti novi zahtev.</p>
+    <div class="radnje">
+        <a class="dugme" href="{{ url_for('zahtevi.moje_zahteve') }}">Moji zahtevi</a>
+        <a class="dugme dugme-svetlo" href="{{ url_for('podudarnosti.moje_podudarnosti') }}">Podudarnosti</a>
+    </div>
+    {% else %}
     <h1>Promena nije moguća</h1>
     <p>{{ poruka }}</p>
-    <a class="dugme" href="{{ url_for('prijave.sve_prijave') }}">Sve prijave</a>
+    <a class="dugme" href="{{ url_for('podudarnosti.moje_podudarnosti') if g.korisnik and g.korisnik.uloga == 'KORISNIK' else url_for('podudarnosti.sve_podudarnosti') }}">Podudarnosti</a>
+    {% endif %}
 </section>
 {% endblock %}

@@ -166,6 +166,7 @@ def pregled(admin, broj=None):
         sablon = "podudarnosti/detalji.html"
     javne = {}
     moje = set()
+    status_zahteva = None
     if not admin:
         brojevi = set()
         for v in veze:
@@ -173,8 +174,18 @@ def pregled(admin, broj=None):
         javne = javne_prijave(brojevi)
         moje = set(db.session.scalars(db.select(Prijava.prijava_id).where(
             Prijava.prijava_id.in_(brojevi), Prijava.korisnik_id == g.korisnik.korisnik_id)))
+        if broj is not None and veza.izgubljena_prijava_id in moje:
+            statusi_zahteva = db.session.scalars(db.select(Zahtev.status_zahteva).where(
+                Zahtev.podudarnost_id == veza.podudarnost_id,
+            ).order_by(Zahtev.datum_zahteva.desc(), Zahtev.zahtev_id.desc())).all()
+            status_zahteva = next((status for status in statusi_zahteva
+                                   if status in ("NA_CEKANJU", "U_OBRADI", "U_SPORU")), None)
+            if status_zahteva is None and "ODOBREN" in statusi_zahteva:
+                status_zahteva = "ODOBREN"
+            elif status_zahteva is None and statusi_zahteva:
+                status_zahteva = statusi_zahteva[0]
     return render_template(sablon, admin=admin, veze=veze, javne=javne, moje=moje,
-                           stranice=stranice, filteri={})
+                           stranice=stranice, filteri={}, status_zahteva=status_zahteva)
 
 
 @podudarnosti.get("/administrator/podudarnosti")

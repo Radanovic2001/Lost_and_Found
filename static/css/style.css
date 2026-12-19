@@ -247,6 +247,20 @@ nav.navigacija .dugme { padding: 9px 20px; font-size: 1.125rem; font-weight: 500
 .spisak-veza { display: grid; gap: 14px; }
 .spisak-veza .veza { display: grid; grid-template-columns: minmax(120px, .8fr) 1.2fr 1.2fr auto; align-items: center; }
 .spisak-veza .veza .radnje { margin: 0; padding: 0; border: 0; }
+.zahtev-predmet { margin: 18px 0; background: var(--kartica); box-shadow: none; }
+.zahtev-predmet p { margin: 10px 0 0; color: var(--tekst-prigusen); }
+.zahtev-obrazac { margin-top: 18px; }
+.zahtev-obrazac h2, .zahtev-kartica h2 { margin: 20px 0 10px; color: var(--vino); font: 600 1.25rem/1.25 Georgia, "Times New Roman", serif; }
+.zahtev-kartica-vrh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.zahtev-kartica > p { margin: 9px 0; color: var(--tekst-prigusen); }
+.zahtev-kartica .zahtev-datum { font-size: .9rem; }
+.zahtev-kartica .zahtev-tekst { white-space: pre-wrap; }
+.dokazi-privatni { margin: 0; padding-left: 20px; color: var(--tekst-prigusen); overflow-wrap: anywhere; }
+.dokazi-privatni li { margin: 8px 0; }
+.zahtev-na_cekanju, .zahtev-u_obradi { background: var(--upozorenje-pozadina); color: var(--upozorenje-tekst); }
+.zahtev-u_sporu { background: var(--greska-pozadina); color: var(--greska-tekst); }
+.zahtev-odobren { background: var(--uspeh-pozadina); color: var(--uspeh-tekst); }
+.zahtev-odbijen { background: var(--greska-pozadina); color: var(--greska-tekst); }
 
 /* Greška i statusni prikazi */
 .greska { padding: clamp(65px, 12vh, 140px) 0; text-align: center; }

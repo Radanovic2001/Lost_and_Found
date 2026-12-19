@@ -11,6 +11,22 @@
     {% include "podudarnosti/par.html" %}
     {% if v.status_podudarnosti == "POTENCIJALNA" %}
     <p>Potencijalna podudarnost još ne potvrđuje vlasništvo.</p>
+    {% if not admin and a.prijava_id in moje %}
+    {% if status_zahteva in ["NA_CEKANJU", "U_OBRADI", "U_SPORU"] %}
+    <p>Za ovu podudarnost već imate aktivan zahtev.</p>
+    <div class="radnje"><a class="dugme" href="{{ url_for('zahtevi.moje_zahteve') }}">Moji zahtevi</a></div>
+    {% elif status_zahteva == "ODOBREN" %}
+    <p>Vaš zahtev je odobren. Predmet je u procesu preuzimanja.</p>
+    <div class="radnje"><a class="dugme" href="{{ url_for('zahtevi.moje_zahteve') }}">Moji zahtevi</a></div>
+    {% else %}
+    {% if status_zahteva == "ODBIJEN" %}
+    <p>Prethodni zahtev je odbijen. Novi zahtev možete podneti uz novo obrazloženje i najmanje jedan novi dokaz.</p>
+    {% endif %}
+    <div class="radnje">
+        <a class="dugme" href="{{ url_for('zahtevi.podneti_zahtev', podudarnost_id=v.podudarnost_id) }}">Podnesi zahtev za preuzimanje</a>
+    </div>
+    {% endif %}
+    {% endif %}
     {% if admin %}
     <div class="radnje"><a class="opasno" href="{{ url_for('podudarnosti.odbij_podudarnost', broj=v.podudarnost_id) }}">Odbij podudarnost</a></div>
     {% endif %}
