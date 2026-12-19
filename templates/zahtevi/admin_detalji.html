@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Zahtev #{{ zahtev.zahtev_id }} · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="prijave usko">
+    <a class="saznaj" href="{{ url_for('zahtevi.administratorski_zahtevi') }}">← Svi zahtevi</a>
+    <h1>Zahtev #{{ zahtev.zahtev_id }}</h1>
+    <span class="stanje zahtev-{{ zahtev.status_zahteva|lower }}">{{ statusi[zahtev.status_zahteva] }}</span>
+    <article class="kartica zahtev-kartica">
+        <p><strong>Podudarnost #{{ podudarnost.podudarnost_id }}</strong></p>
+        <p>Izgubljeni predmet: {{ gubitak.naziv_predmeta }} · prijava #{{ gubitak.prijava_id }}</p>
+        <p>Pronađeni predmet: {{ pronalazak.naziv_predmeta }} · prijava #{{ pronalazak.prijava_id }}</p>
+        <p>Podnosilac: {{ gubitak.korisnik.ime }} {{ gubitak.korisnik.prezime }}</p>
+        <h2>Obrazloženje zahteva</h2><p class="zahtev-tekst">{{ zahtev.opis_zahteva }}</p>
+        <h2>Dokazi</h2>
+        <ul class="dokazi-privatni">{% for dokaz in dokazi %}<li><strong>{{ dokaz.vrsta_dokaza }}</strong><br>{{ dokaz.opis_dokaza }}</li>{% else %}<li>Nema evidentiranih dokaza.</li>{% endfor %}</ul>
+        {% if zahtev.datum_odluke %}<h2>Odluka</h2><p>{{ statusi[zahtev.status_zahteva] }} · {{ zahtev.datum_odluke.strftime('%d.%m.%Y. %H:%M') }}</p><p class="zahtev-tekst">{{ zahtev.opis_odluke }}</p>{% endif %}
+    </article>
+
+    {% if zahtev.status_zahteva == 'NA_CEKANJU' %}
+    <form class="obrazac" method="post" action="{{ url_for('zahtevi.preuzmi_zahtev', zahtev_id=zahtev.zahtev_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="dugme">Preuzmi u obradu</button></form>
+    {% elif zahtev.status_zahteva == 'U_OBRADI' and zahtev.korisnik_id == g.korisnik.korisnik_id %}
+    <form class="obrazac zahtev-obrazac" method="post" action="{{ url_for('zahtevi.odluci_o_zahtevu', zahtev_id=zahtev.zahtev_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><h2>Odluka o zahtevu</h2>
+        <label class="polje">Odluka<select name="odluka"><option value="">Izaberite odluku</option><option value="ODOBREN">Odobri zahtev</option><option value="ODBIJEN">Odbij zahtev</option></select><small class="greska-polja">{{ greska.odluka or '' }}</small></label>
+        <label class="polje">Obrazloženje odluke<textarea name="opis_odluke" rows="4" minlength="10" maxlength="2000" required></textarea><small class="greska-polja">{{ greska.opis_odluke or '' }}</small></label>
+        <button class="dugme">Sačuvaj odluku</button>
+    </form>
+    <form class="obrazac zahtev-obrazac" method="post" action="{{ url_for('zahtevi.pokreni_spor', zahtev_id=zahtev.zahtev_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><h2>Pokreni spor</h2>
+        <label class="polje">Razlog spora<textarea name="razlog_spora" rows="3" minlength="10" maxlength="2000" required></textarea><small class="greska-polja">{{ greska.razlog_spora or '' }}</small></label>
+        <button class="opasno">Pokreni spor</button>
+    </form>
+    {% endif %}
+
+    <section class="sekcija"><h2>Sporovi</h2>
+        {% for spor in sporovi %}<article class="kartica zahtev-kartica"><div class="zahtev-kartica-vrh"><strong>Spor #{{ spor.spor_id }}</strong><span class="stanje">{{ 'Otvoren' if spor.status_spora == 'OTVOREN' else 'Rešen' }}</span></div><p>Razlog: {{ spor.razlog_spora }}</p>{% if spor.resenje_spora %}<p>Rešenje: {{ spor.resenje_spora }}</p>{% endif %}
+        {% if spor.status_spora == 'OTVOREN' and zahtev.status_zahteva == 'U_SPORU' %}<form class="obrazac" method="post" action="{{ url_for('zahtevi.resi_spor', spor_id=spor.spor_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label class="polje">Obrazloženje rešenja<textarea name="resenje_spora" rows="3" minlength="10" maxlength="2000" required></textarea><small class="greska-polja">{{ greska.resenje_spora or '' }}</small></label><button class="dugme">Reši spor</button></form>{% endif %}</article>
+        {% else %}<p>Nema sporova za ovaj zahtev.</p>{% endfor %}
+    </section>
+</section>
+{% endblock %}

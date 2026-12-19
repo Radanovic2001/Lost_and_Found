@@ -25,6 +25,18 @@
                 <li>Za ovaj zahtev nema evidentiranih dokaza.</li>
                 {% endfor %}
             </ul>
+            {% if zahtev.status_zahteva in ["U_OBRADI", "U_SPORU"] %}
+            <form class="obrazac zahtev-obrazac" method="post" action="{{ url_for('zahtevi.dodaj_dokaz', zahtev_id=zahtev.zahtev_id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <h2>Dostavi dodatni dokaz</h2>
+                <label class="polje">Vrsta dokaza<input required name="vrsta_dokaza" maxlength="100"></label>
+                <label class="polje">Opis dokaza<textarea required name="opis_dokaza" minlength="10" maxlength="2000" rows="3"></textarea></label>
+                <button class="dugme">Sačuvaj dokaz</button>
+            </form>
+            {% endif %}
+            {% if sporovi_po_zahtevu[zahtev.zahtev_id] %}<h2>Sporovi</h2>
+            {% for spor in sporovi_po_zahtevu[zahtev.zahtev_id] %}<article class="kartica"><strong>{{ "Otvoren" if spor.status_spora == "OTVOREN" else "Rešen" }} spor #{{ spor.spor_id }}</strong><p>{{ spor.razlog_spora }}</p>{% if spor.resenje_spora %}<p>Rešenje: {{ spor.resenje_spora }}</p>{% endif %}</article>{% endfor %}
+            {% endif %}
         </article>
         {% else %}
         <p class="profil">Još niste podneli zahtev za preuzimanje.</p>

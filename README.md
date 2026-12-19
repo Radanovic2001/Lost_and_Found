@@ -13,7 +13,7 @@ Projekat se izrađuje u okviru predmeta Razvoj softvera na Ekonomskom fakultetu 
 
 ## Šta radi aplikacija
 
-Faze 0–6 obuhvataju naloge, dve uloge, prijave izgubljenih i pronađenih predmeta, pretragu i podudarnosti, kao i korisničko podnošenje zahteva za preuzimanje sa prvim dokazom i pregledom statusa sopstvenih zahteva. Matija radi na prijavama i podudarnostima. Tara razvija proces preuzimanja. Administratorska obrada zahteva, sporovi, saglasnosti i primopredaja još nisu implementirani.
+Faze 0–7 obuhvataju naloge, dve uloge, prijave izgubljenih i pronađenih predmeta, pretragu i podudarnosti, podnošenje zahteva i dokaza, administratorsku obradu i obrazložene odluke, konkurentske zahteve i sporove. Korisnici vide ažurirane statuse i mogu dostaviti dodatne dokaze tokom obrade ili spora. Razmena kontakata, saglasnosti i primopredaja planirane su za narednu fazu.
 
 ## Prvo pokretanje u Windows CMD terminalu
 
@@ -90,11 +90,14 @@ Za čist početak koristite **zasebnu kopiju projekta bez instance i .venv**. Po
 3. Ana proverava pretragu po broju druge prijave i reči sat. Nema tuđeg opisa ili kontakata. Pre povezivanja proverite izmenu. Za probu brisanja unesite još jednu nepovezanu prijavu i obrišite samo taj probni duplikat.
 4. Mira bira Sve prijave, detalje Anine prijave, Pronađi kandidate, Uporedi prijave i Evidentiraj podudarnost. Obe korisničke table po ponovnom učitavanju prikazuju po jednu potencijalnu vezu. Izmena i brisanje su blokirani.
 5. Za demonstraciju odbijanja povežite posebne probne prijave različitih predmeta pa odbijte taj par. Odbijena veza ostaje u istoriji. Prekinite i ponovo pokrenite aplikaciju, prijavite se i proverite trajnost zapisa.
+6. Ana šalje zahtev za potencijalnu podudarnost i unosi obrazloženje i dokaz. Mira otvara administratorsku tablu, bira „Zahtevi za preuzimanje“, pregleda zahtev i dokaze, a zatim ga preuzima u obradu.
+7. Mira može da pokrene spor uz obrazloženje. Ana vidi status i razlog spora u „Mojim zahtevima“ i može dodati dokaz. Administrator obrazlaže rešenje spora; zahtev se vraća u obradu.
+8. Ako za iste prijave postoje konkurentski zahtevi, administrator ih preuzima i za svaki donosi pojedinačnu obrazloženu odluku. Zahtev se ne može odobriti dok postoje aktivni konkurentski zahtevi ili otvoreni relevantni sporovi. Odobrenjem se potvrđuje podudarnost i obe prijave prelaze u proces preuzimanja. Saglasnosti, razmena kontakata i primopredaja nisu deo ove faze.
 
 ## Dokumentacija i ograničenja
 
 - [SQLite, provere, transakcije i uputstvo za Taru](docs/migracija-sqlite.md)
-- [Odbrana funkcionalnosti faza 0–5](docs/odbrana.md)
+- [Odbrana funkcionalnosti faza 0–7](docs/odbrana.md)
 - [Opis projekta i podela rada](docs/opis-projekta.md)
 - [Poslovna pravila](docs/poslovna-pravila.md)
 - [ER dijagram](docs/er-model.png) i [relacioni model](docs/relacioni-model.md)
@@ -102,5 +105,7 @@ Za čist početak koristite **zasebnu kopiju projekta bez instance i .venv**. Po
 Lokalni studentski projekat nema ograničavanje pokušaja prijave, potvrdu email adrese, resetovanje lozinke ni produkciono podešavanje HTTPS-a. Ne koristite stvarne lične podatke. Slobodan tekst ne može se pouzdano anonimizovati. Ne delite aktivni SQLite fajl preko mrežnog ili sinhronizovanog direktorijuma. Git prenosi kod i dokumentaciju. Svako pokreće init-db lokalno.
 
 ## Evidencija korišćenja AI
+
+U Fazi 7 AI je pomogao u administratorskoj obradi zahteva, proverama konkurentskih zahteva, sporovima, validaciji, testovima i pratećoj dokumentaciji.
 
 AI je pomogao u automatizaciji lokalne konfiguracije, proveri istovremenog pokretanja i izolaciji testova. AI je pomogao u dopuni registracije obe uloge, proveri blokade, skrivenog unosa i prilagođavanju testova. AI je pomoć pri planiranju, proveri dokumentacije, izradi koda, testiranju i objašnjavanju rešenja. U migraciji je prilagodio konfiguraciju, ograničenja, pretragu i transakcije, testove i uputstva. Tim pregleda izmene, ponavlja demonstraciju i samostalno objašnjava kod. Za predaju pripremiti zaseban AI statement prema uputstvu fakulteta. [Detaljnija evidencija prethodnih faza](docs/odbrana.md#evidencija-korišćenja-veštačke-inteligencije).

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Zahtevi za preuzimanje · Lost &amp; Found{% endblock %}
+{% block content %}
+<section class="prijave">
+    <span class="oznaka">Administracija</span>
+    <h1>Zahtevi za preuzimanje</h1>
+    <form class="filteri" method="get">
+        <label class="polje">Status
+            <select name="status">
+                <option value="">Svi statusi</option>
+                {% for vrednost, naziv in statusi.items() %}<option value="{{ vrednost }}" {% if izabrani_status == vrednost %}selected{% endif %}>{{ naziv }}</option>{% endfor %}
+            </select>
+        </label>
+        <button class="dugme">Filtriraj</button>
+        <a href="{{ url_for('zahtevi.administratorski_zahtevi') }}">Poništi filter</a>
+    </form>
+    <div class="mreza-kartica zahtevi-mreza">
+        {% for zahtev in zahtevi %}
+        <article class="kartica zahtev-kartica">
+            <div class="zahtev-kartica-vrh"><strong>Zahtev #{{ zahtev.zahtev_id }}</strong><span class="stanje zahtev-{{ zahtev.status_zahteva|lower }}">{{ statusi[zahtev.status_zahteva] }}</span></div>
+            <p>Podudarnost #{{ zahtev.podudarnost_id }} · {{ zahtev.podudarnost.izgubljena_prijava.naziv_predmeta }}</p>
+            <p>Podnet: {{ zahtev.datum_zahteva.strftime('%d.%m.%Y. %H:%M') }}</p>
+            <p>{{ zahtev.opis_zahteva }}</p>
+            <a class="dugme" href="{{ url_for('zahtevi.administratorski_detalji', zahtev_id=zahtev.zahtev_id) }}">Otvori zahtev</a>
+        </article>
+        {% else %}<p class="profil">Nema zahteva za izabrani status.</p>{% endfor %}
+    </div>
+</section>
+{% endblock %}

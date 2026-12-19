@@ -1,4 +1,12 @@
-# Odbrana faza 0–5
+# Odbrana faza 0–7
+
+## Faza 7 – obrada zahteva i sporovi
+
+Administrator otvara „Zahtevi za preuzimanje“, može filtrirati po statusu, pregleda zahtev i dokaze, pa POST obrascem preuzima zahtev u obradu. Obrazložena odluka može se sačuvati samo dok je zahtev u obradi. Odobrenje proverava konkurentske zahteve za obe prijave i sve otvorene sporove. Ako su uslovi ispunjeni, jedan `BEGIN IMMEDIATE` upis potvrđuje zahtev i podudarnost i zauzima obe prijave; preostale potencijalne veze koje dele bilo koju prijavu odbijaju se u istoj transakciji.
+
+Spor može pokrenuti samo administrator za zahtev u obradi. Otvaranje spora i prelazak zahteva u `U_SPORU` čuvaju se zajedno. Obrazloženo rešenje zatvara spor i vraća zahtev u obradu. Korisnik vidi statuse i sporove svojih zahteva i može dostaviti dodatni dokaz u toku obrade ili spora. Svaki POST je zaštićen CSRF tokenom, a svaka izmena ponovo proverava ulogu, stanje i relevantne zapise nakon početka upisa.
+
+U ovoj fazi nema saglasnosti za razmenu kontakata niti funkcija dogovaranja i potvrđivanja primopredaje.
 
 Dodatno pogledati [SQLite i transakcije](migracija-sqlite.md).
 

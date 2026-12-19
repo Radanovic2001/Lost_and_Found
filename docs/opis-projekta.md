@@ -29,6 +29,7 @@ Korisnik ima mogućnost da:
 - Dostavlja dokaze o vlasništvu.
 - Prati status svojih zahteva.
 - Prati status sporova koji se odnose na njegove zahteve.
+- Dostavlja dodatne dokaze dok je zahtev u obradi ili sporu.
 - Daje ili odbija saglasnost za razmenu kontakt podataka.
 - Dogovara mesto i termin primopredaje sa drugim korisnikom.
 - Potvrđuje izvršenu primopredaju.
@@ -43,6 +44,7 @@ Administrator ima mogućnost da:
 - Utvrđuje podudarnosti između prijava izgubljenih i pronađenih predmeta.
 - Pregleda zahteve za preuzimanje.
 - Proverava dostavljene dokaze o vlasništvu.
+- Preuzima zahteve u obradu i donosi obrazložene odluke.
 - Pokreće sporove u slučaju nejasnog ili spornog vlasništva.
 - Rešava sporove.
 - Odobrava ili odbija zahteve za preuzimanje.
@@ -236,11 +238,13 @@ Zadužen je za proces preuzimanja predmeta:
 - Evidentiranje primopredaje.
 - Završetak procesa preuzimanja.
 
+Administratorska obrada zahteva i sporovi implementirani su u Fazi 7. Razmena kontakt podataka, saglasnosti i primopredaja ostaju za narednu fazu.
+
 Članovi tima zajednički rade na autentifikaciji, strukturi baze podataka, dizajnu aplikacije, povezivanju funkcionalnosti, testiranju i dokumentaciji.
 
 ## 9. Bezbednost aplikacije
 
-U Fazi 1 registrovan je CSRFProtect. Budući POST obrasci sadržaće skriveni CSRF token. Autentifikacija će koristiti Werkzeug za lozinke i Flask session za identitet. Server će proveravati ulogu, vlasništvo i unose, a pri grešci poništiti nepotpunu transakciju. Nakon uspešnog POST zahteva sledi preusmeravanje sa kodom 303 gde je primenljivo.
+Flask-WTF CSRFProtect štiti POST obrasce skrivenim tokenom. Autentifikacija koristi Werkzeug za heširanje lozinki i Flask session za identitet. Server proverava ulogu, vlasništvo, dozvoljene statuse i korisničke unose, a pri grešci upisa poništava nepotpunu transakciju. Nakon uspešnih promena koristi se preusmeravanje sa kodom 303 gde je primenljivo.
 
 Aplikacija treba da obezbedi:
 
