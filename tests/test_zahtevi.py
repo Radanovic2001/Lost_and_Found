@@ -221,8 +221,7 @@ class TestZahtevi(ProbniPodaci):
     def test_korisnicka_tabla_linkuje_moje_zahteve(self):
         tabla = self.korisnik.get("/korisnik")
         self.assertIn('href="/zahtevi/moji"', tabla.text)
-        self.assertIn("Dokazi o vlasništvu", tabla.text)
-        self.assertIn("U pripremi", tabla.text)
+        self.assertIn("Moji zahtevi", tabla.text)
 
     def test_neaktivna_prijava_ili_nepotencijalna_podudarnost(self):
         for prijava_id in (self.a, self.b):

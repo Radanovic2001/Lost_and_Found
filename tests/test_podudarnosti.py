@@ -74,7 +74,7 @@ class TestPodudarnosti(ProbniPodaci):
             db.session.commit()
         self.assertEqual(self.korisnik.get(MOJE+"?strana=2").text.count("Podudarnost #"), 4)
         self.assertEqual(self.upravnik.get(ADMIN+"?strana=2").status_code, 200)
-        self.assertIn("Potencijalne podudarnosti · 16", self.korisnik.get("/korisnik").text)
+        self.assertIn('<strong class="panel-link-broj">16</strong>', self.korisnik.get("/korisnik").text)
 
     def test_obrnuti_redosled(self):
         obrazac = self.obrazac(self.b, self.a)
@@ -125,15 +125,15 @@ class TestPodudarnosti(ProbniPodaci):
     def test_brojac(self):
         iva, _ = self.pristup(self.iva)
         mila, _ = self.pristup(self.mila)
-        self.assertIn("Potencijalne podudarnosti · 0", self.korisnik.get("/korisnik").text)
+        self.assertIn('<strong class="panel-link-broj">0</strong>', self.korisnik.get("/korisnik").text)
         broj = self.kreiraj()
-        self.assertIn("Potencijalne podudarnosti · 1", iva.get("/korisnik").text)
-        self.assertIn("Potencijalne podudarnosti · 0", mila.get("/korisnik").text)
+        self.assertIn('<strong class="panel-link-broj">1</strong>', iva.get("/korisnik").text)
+        self.assertIn('<strong class="panel-link-broj">0</strong>', mila.get("/korisnik").text)
         self.kreiraj(self.nova(self.mila, "PRONALAZAK"))
-        self.assertIn("Potencijalne podudarnosti · 2", self.korisnik.get("/korisnik").text)
+        self.assertIn('<strong class="panel-link-broj">2</strong>', self.korisnik.get("/korisnik").text)
         self.odbij(broj)
-        self.assertIn("Potencijalne podudarnosti · 1", self.korisnik.get("/korisnik").text)
-        self.assertIn("Potencijalne podudarnosti · 0", iva.get("/korisnik").text)
+        self.assertIn('<strong class="panel-link-broj">1</strong>', self.korisnik.get("/korisnik").text)
+        self.assertIn('<strong class="panel-link-broj">0</strong>', iva.get("/korisnik").text)
 
     def test_privatnost(self):
         b = self.nova(self.iva, "PRONALAZAK", naziv_predmeta="tajno@example.org",

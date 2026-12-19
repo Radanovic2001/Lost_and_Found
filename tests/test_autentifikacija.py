@@ -473,7 +473,7 @@ class TestAutentifikacije(unittest.TestCase):
         self.assertEqual(odgovor.status_code, 200)
         self.assertIn(b"Moja tabla", odgovor.data)
         self.assertNotIn(b'href="/administrator"', odgovor.data)
-        self.assertIn(b"U pripremi", odgovor.data)
+        self.assertIn(b'href="/zahtevi/moji"', odgovor.data)
         self.assertIn("no-store", odgovor.headers["Cache-Control"])
         self.assertEqual(self.klijent.get("/administrator?uloga=ADMINISTRATOR").status_code, 403)
         for putanja in ("/registracija", "/prijavljivanje"):
