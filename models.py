@@ -156,4 +156,4 @@ class Primopredaja(db.Model):
     datum_zatvaranja = db.Column(db.DateTime)
 
     zahtev = db.relationship("Zahtev")
-    administrator = db.relationship("Korisnik")\n
+    administrator = db.relationship("Korisnik")
