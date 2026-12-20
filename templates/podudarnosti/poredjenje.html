@@ -14,7 +14,6 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="prva" value="{{ a.prijava_id }}">
         <input type="hidden" name="druga" value="{{ b.prijava_id }}">
-        <input type="hidden" name="potpis" value="{{ potpis }}">
         <button class="dugme">Evidentiraj podudarnost</button>
         <a href="{{ url_for('podudarnosti.kandidati', prijava_id=request.args.prva) }}">Odustani</a>
     </form>

@@ -1,4 +1,3 @@
-import re
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from threading import Event, current_thread
 from unittest.mock import patch
@@ -32,8 +31,7 @@ class TestPodudarnosti(ProbniPodaci):
         podaci = dict(prva=a or self.a, druga=b or self.b)
         odgovor = (klijent or self.upravnik).get(POREDJENJE, query_string=podaci)
         self.assertEqual(odgovor.status_code, 200)
-        potpis = re.search(r'name="potpis" value="([a-f0-9]+)"', odgovor.text).group(1)
-        return dict(podaci, potpis=potpis, csrf_token=token or self.csrf)
+        return dict(podaci, csrf_token=token or self.csrf)
 
     def kreiraj(self, b=None):
         odgovor = self.upravnik.post(KREIRANJE, data=self.obrazac(b=b))
@@ -182,23 +180,37 @@ class TestPodudarnosti(ProbniPodaci):
             s["aktivnost"] -= 3600
         self.assertEqual(self.korisnik.get(MOJE).location, "/prijavljivanje")
 
-    def test_hmac(self):
+    def test_ponovna_provera_para_pri_upisu(self):
         podaci = self.obrazac()
-        druga = self.nova(self.mila, "PRONALAZAK")
-        for promena in (dict(potpis=""), dict(potpis="č"), dict(potpis="0"*64), dict(druga=druga)):
-            self.assertEqual(self.upravnik.post(KREIRANJE, data=dict(podaci, **promena)).status_code, 409)
-        drugi, token = self.pristup(self.drugi)
-        self.assertEqual(drugi.post(KREIRANJE, data=dict(podaci, csrf_token=token)).status_code, 409)
+        neaktivna = self.nova(self.mila, "PRONALAZAK", status_prijave="ZATVORENA")
+        isti_tip = self.nova(self.mila, "GUBITAK")
+        isti_vlasnik = self.nova(self.ana, "PRONALAZAK")
+        nepostojeci = max(self.a, self.b, neaktivna, isti_tip, isti_vlasnik) + 100
+
+        for promena in (dict(prva=nepostojeci), dict(druga=neaktivna), dict(druga=isti_tip),
+                        dict(druga=isti_vlasnik)):
+            odgovor = self.upravnik.post(KREIRANJE, data=dict(podaci, **promena))
+            self.assertIn(odgovor.status_code, (400, 404, 409))
         self.assertEqual(self.veze(), [])
 
-    def test_zastareo_opis_druge_prijave(self):
+        odgovor = self.korisnik.post(KREIRANJE, data=dict(podaci, csrf_token=self.token))
+        self.assertEqual(odgovor.status_code, 403)
+        self.assertEqual(self.veze(), [])
+
+        # Obrnut redosled je dozvoljen; server normalizuje gubitak/pronalazak.
+        odgovor = self.upravnik.post(KREIRANJE, data=self.obrazac(self.b, self.a))
+        self.assertEqual(odgovor.status_code, 303)
+        self.assertEqual(len(self.veze()), 1)
+
+    def test_promena_opisa_ne_sprecava_ponovnu_proveru_para(self):
         podaci = self.obrazac()
         with self.app.app_context():
             proveri_vezu(db.session.connection(), TESTNA)
             db.session.get(Prijava, self.b).opis_predmeta = "Potpuno nov opis"
             db.session.commit()
-        self.assertEqual(self.upravnik.post(KREIRANJE, data=podaci).status_code, 409)
-        self.kreiraj()
+        odgovor = self.upravnik.post(KREIRANJE, data=podaci)
+        self.assertEqual(odgovor.status_code, 303)
+        self.assertEqual(len(self.veze()), 1)
 
     def test_odbijanje(self):
         broj = self.kreiraj()
@@ -331,9 +343,8 @@ class TestPodudarnosti(ProbniPodaci):
 
     def test_izmena_pa_par(self):
         ishodi = self.paralelno((self.korisnik, self.izmena, self.unos), self.upis_para())
-        self.assertEqual(ishodi, (303, 409))
-        self.assertEqual(self.veze(), [])
-        self.kreiraj()
+        self.assertEqual(ishodi, (303, 303))
+        self.assertEqual(len(self.veze()), 1)
 
     def test_par_pa_brisanje(self):
         ishodi = self.paralelno(self.upis_para(), (self.korisnik, self.brisanje, self.unos))

@@ -6,7 +6,7 @@ Baza podataka aplikacije Lost & Found zasniva se na prethodno izrađenom ER mode
 
 ### Tehnička realizacija
 
-Flask-SQLAlchemy koristi lokalnu SQLite bazu. U create_app se pre db.init_app bira instance/lost_and_found.db ili, za testiranje, instance/lost_and_found_test.db. Komanda init-db proverava strukturu i kreira nedostajuće tabele. Modeli koriste db.Model, db.Column, db.ForeignKey i db.relationship. Na svakoj konekciji uključuju se strani ključevi. Sedam jednostavnih primarnih ključeva koristi SQLite AUTOINCREMENT. SAGLASNOST zadržava složeni ključ. Dodatne fizičke provere sprovode dužine i formate iz modela.
+Flask-SQLAlchemy koristi lokalnu SQLite bazu. U create_app se pre db.init_app bira instance/lost_and_found.db ili, za testiranje, instance/lost_and_found_test.db. Testna baza i njeni journal, WAL i SHM fajlovi proveravaju se da nisu isti fizički fajlovi kao razvojni. Komanda init-db kreira nedostajuće tabele i proverava integritet i strane ključeve; ne migrira niti poredi tekstualnu definiciju postojeće šeme sa modelima. Modeli koriste db.Model, db.Column, db.ForeignKey i db.relationship. Na svakoj konekciji uključuju se strani ključevi. Sedam jednostavnih primarnih ključeva koristi SQLite AUTOINCREMENT. SAGLASNOST zadržava složeni ključ. Statusi i logičke vrednosti imaju CHECK ograničenja. Dužine i formate unosa proveravaju serverske forme. Direktni SQL upis ne prolazi sve provere aplikacije.
 
 Kritičan upis počinje sa BEGIN IMMEDIATE pre ponovnog čitanja podataka. Povezane promene završavaju se jednim commit-om ili rollback-om. Nema kaskadnog brisanja. [Tehnički vodič](migracija-sqlite.md) opisuje transakcije i testiranje.
 

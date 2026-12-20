@@ -75,10 +75,7 @@ class TestSQLite(unittest.TestCase):
         except OSError as greska:
             if getattr(greska, "winerror", None) != 1314:
                 raise
-            # Windows bez privilegije za symlink. Simuliramo samo rezultat upita OS-u.
-            with patch.object(Path, "is_symlink", lambda p: p == self.testna):
-                with self.assertRaises(ValueError):
-                    self.pripremi()
+            self.skipTest("Windows ne dozvoljava symlink bez dodatne privilegije.")
         else:
             with self.assertRaises(ValueError):
                 self.pripremi()
@@ -153,14 +150,32 @@ class TestSQLite(unittest.TestCase):
             self.assertEqual(sum(t.dialect_options["sqlite"]["autoincrement"]
                                  for t in db.metadata.tables.values()), 7)
 
-    def test_neuskladjena_tabela(self):
+    def test_init_db_ne_migrira_postojecu_tabelu(self):
         with self.app.app_context(), db.engine.begin() as veza:
             proveri_vezu(veza, TESTNA)
-            veza.exec_driver_sql("CREATE TABLE KORISNIK (pogresna INTEGER)")
-        with self.assertRaises(ValueError):
-            self.pripremi()
+            # Dodatna kolona je validno odstupanje koje init-db ne menja.
+            db.metadata.create_all(veza)
+            veza.exec_driver_sql("ALTER TABLE KORISNIK ADD COLUMN dodatna TEXT")
+        self.pripremi()
         with self.app.app_context():
-            self.assertEqual(inspect(db.engine).get_table_names(), ["KORISNIK"])
+            self.assertIn("dodatna", {c["name"] for c in inspect(db.engine).get_columns("KORISNIK")})
+            self.assertEqual(set(inspect(db.engine).get_table_names()), set(db.metadata.tables))
+
+    def test_direct_sql_prolazi_formsku_validaciju(self):
+        self.pripremi()
+        with self.app.app_context():
+            self.dodaj()
+            veza = db.session.connection()
+            # Forme proveravaju dužinu i datum; SQLite model ih više ne proverava.
+            veza.exec_driver_sql("UPDATE PRIJAVA SET naziv_predmeta=?", ("a" * 151,))
+            veza.exec_driver_sql("UPDATE PRIJAVA SET datum_dogadjaja=?", ("2023-02-29",))
+            zapis = veza.exec_driver_sql(
+                "SELECT naziv_predmeta, datum_dogadjaja FROM PRIJAVA").one()
+            self.assertEqual(len(zapis.naziv_predmeta), 151)
+            self.assertEqual(zapis.datum_dogadjaja, "2023-02-29")
+            with self.assertRaises(IntegrityError):
+                veza.exec_driver_sql("UPDATE PRIJAVA SET status_prijave='NEPOSTOJECI'")
+            db.session.rollback()
 
     def dodaj(self):
         osoba = Korisnik(ime="Ana", prezime="Probno", telefon="0601111111",
@@ -200,19 +215,6 @@ class TestSQLite(unittest.TestCase):
         with klijent.session_transaction() as sesija:
             sesija.update(korisnik_id=stari, aktivnost=int(time.time()))
         self.assertEqual(klijent.get("/korisnik").location, "/prijavljivanje")
-
-    def test_direktni_sql(self):
-        self.pripremi()
-        with self.app.app_context():
-            self.dodaj()
-            for polje, vrednost in (("naziv_predmeta", "a"*151), ("mesto_dogadjaja", "b"*201),
-                                    ("vrsta_predmeta", "v"*101), ("opis_predmeta", b"tekst"),
-                                    ("datum_dogadjaja", "2023-02-29"), ("datum_dogadjaja", "2024-13-10"),
-                                    ("datum_prijave", "2024-01-01 25:00:00"),
-                                    ("datum_prijave", "2024-02-30 11:00:00"),
-                                    ("naziv_predmeta", "a\x00bc")):
-                with self.subTest(polje=polje), self.assertRaises(IntegrityError):
-                    db.session.connection().exec_driver_sql(f"UPDATE PRIJAVA SET {polje}=?", (vrednost,))
 
     def test_email_velicina_slova(self):
         self.pripremi()

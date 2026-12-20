@@ -49,8 +49,8 @@ class TestModelaBezServera(unittest.TestCase):
         configure_mappers()
         sql = "\n".join(str(CreateTable(t).compile(dialect=sqlite.dialect()))
                         for t in db.metadata.sorted_tables)
-        self.assertEqual(sql.count("CHECK ("), 10 + sum(isinstance(k.type, (db.String, db.Date, db.DateTime))
-                                                       for t in db.metadata.tables.values() for k in t.columns))
+        # Sedam statusa/uloga i tri logička polja imaju eksplicitne CHECK uslove.
+        self.assertEqual(sql.count("CHECK ("), 10)
         self.assertEqual(sql.count("BINARY "), 7)
         self.assertEqual(sql.count("AUTOINCREMENT"), 7)
         self.assertEqual(sql.count("CREATE TABLE"), 8)

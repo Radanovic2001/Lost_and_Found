@@ -7,15 +7,12 @@ db = SQLAlchemy()
 OPCIJE = {"sqlite_autoincrement": True}
 
 
-def dozvoljeno(kolona, vrednosti):
-    # BINARY razlikuje velika i mala slova i završne razmake u tehničkim oznakama.
-    lista = ", ".join(f"'{vrednost}'" for vrednost in vrednosti)
-    return db.CheckConstraint(f"{kolona} COLLATE BINARY IN ({lista})", name=f"ck_{kolona}")
-
-
 class Korisnik(db.Model):
     __tablename__ = "KORISNIK"
-    __table_args__ = (dozvoljeno("uloga", ["KORISNIK", "ADMINISTRATOR"]), OPCIJE)
+    __table_args__ = (
+        db.CheckConstraint("uloga COLLATE BINARY IN ('KORISNIK', 'ADMINISTRATOR')", name="ck_uloga"),
+        OPCIJE,
+    )
 
     korisnik_id = db.Column(db.Integer, primary_key=True)
     ime = db.Column(db.String(50), nullable=False)
@@ -29,8 +26,9 @@ class Korisnik(db.Model):
 class Prijava(db.Model):
     __tablename__ = "PRIJAVA"
     __table_args__ = (
-        dozvoljeno("tip_prijave", ["GUBITAK", "PRONALAZAK"]),
-        dozvoljeno("status_prijave", ["AKTIVNA", "U_PROCESU_PREUZIMANJA", "ZATVORENA"]),
+        db.CheckConstraint("tip_prijave COLLATE BINARY IN ('GUBITAK', 'PRONALAZAK')", name="ck_tip_prijave"),
+        db.CheckConstraint("status_prijave COLLATE BINARY IN ('AKTIVNA', 'U_PROCESU_PREUZIMANJA', 'ZATVORENA')",
+                           name="ck_status_prijave"),
         OPCIJE,
     )
 
@@ -52,7 +50,8 @@ class Podudarnost(db.Model):
     __tablename__ = "PODUDARNOST"
     __table_args__ = (
         db.UniqueConstraint("izgubljena_prijava_id", "pronadjena_prijava_id", name="uq_par"),
-        dozvoljeno("status_podudarnosti", ["POTENCIJALNA", "POTVRDJENA", "ODBIJENA"]),
+        db.CheckConstraint("status_podudarnosti COLLATE BINARY IN ('POTENCIJALNA', 'POTVRDJENA', 'ODBIJENA')",
+                           name="ck_status_podudarnosti"),
         OPCIJE,
     )
 
@@ -70,7 +69,9 @@ class Podudarnost(db.Model):
 class Zahtev(db.Model):
     __tablename__ = "ZAHTEV"
     __table_args__ = (
-        dozvoljeno("status_zahteva", ["NA_CEKANJU", "U_OBRADI", "U_SPORU", "ODOBREN", "ODBIJEN"]),
+        db.CheckConstraint("status_zahteva COLLATE BINARY IN "
+                           "('NA_CEKANJU', 'U_OBRADI', 'U_SPORU', 'ODOBREN', 'ODBIJEN')",
+                           name="ck_status_zahteva"),
         OPCIJE,
     )
 
@@ -102,7 +103,10 @@ class Dokaz(db.Model):
 
 class Spor(db.Model):
     __tablename__ = "SPOR"
-    __table_args__ = (dozvoljeno("status_spora", ["OTVOREN", "RESEN"]), OPCIJE)
+    __table_args__ = (
+        db.CheckConstraint("status_spora COLLATE BINARY IN ('OTVOREN', 'RESEN')", name="ck_status_spora"),
+        OPCIJE,
+    )
 
     spor_id = db.Column(db.Integer, primary_key=True)
     zahtev_id = db.Column(db.Integer, db.ForeignKey("ZAHTEV.zahtev_id"), nullable=False)
@@ -135,7 +139,9 @@ class Primopredaja(db.Model):
     __table_args__ = (
         db.CheckConstraint("potvrda_vlasnika IN (0, 1)", name="ck_vlasnik"),
         db.CheckConstraint("potvrda_pronalazaca IN (0, 1)", name="ck_pronalazac"),
-        dozvoljeno("status_primopredaje", ["U_DOGOVORU", "DOGOVORENA", "CEKA_POTVRDU", "ZAVRSENA"]),
+        db.CheckConstraint("status_primopredaje COLLATE BINARY IN "
+                           "('U_DOGOVORU', 'DOGOVORENA', 'CEKA_POTVRDU', 'ZAVRSENA')",
+                           name="ck_status_primopredaje"),
         OPCIJE,
     )
 
@@ -150,29 +156,4 @@ class Primopredaja(db.Model):
     datum_zatvaranja = db.Column(db.DateTime)
 
     zahtev = db.relationship("Zahtev")
-    administrator = db.relationship("Korisnik")
-
-
-# SQLite sam ne sprovodi dužine VARCHAR kolona. Granice čitamo iz modela.
-for tabela in db.metadata.tables.values():
-    for kolona in tabela.columns:
-        ime = kolona.name
-        tip = kolona.type
-        if isinstance(tip, db.String):
-            uslov = f"typeof({ime}) = 'text' AND instr({ime}, char(0)) = 0"
-            if tip.length:
-                uslov += f" AND length({ime}) <= {tip.length}"
-        elif isinstance(tip, (db.Date, db.DateTime)):
-            dan = f"substr({ime}, 1, 10)"
-            uslov = (f"{dan} >= '1000-01-01' AND date({dan}, '+0 days') IS {dan}")
-            if isinstance(tip, db.DateTime):
-                uslov += (f" AND length({ime}) IN (19, 26)"
-                          f" AND datetime(substr({ime}, 1, 19), '+0 seconds') IS substr({ime}, 1, 19)"
-                          f" AND (length({ime}) = 19 OR substr({ime}, 20) GLOB '.[0-9][0-9][0-9][0-9][0-9][0-9]')")
-            else:
-                uslov += f" AND length({ime}) = 10"
-        else:
-            continue
-        if kolona.nullable:
-            uslov = f"{ime} IS NULL OR ({uslov})"
-        tabela.append_constraint(db.CheckConstraint(uslov, name=f"ck_{tabela.name}_{ime}"))
+    administrator = db.relationship("Korisnik")\n

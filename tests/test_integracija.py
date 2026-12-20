@@ -64,8 +64,7 @@ class TestIntegracija(unittest.TestCase):
         osnova = "/administrator/podudarnosti"
         par = f"{osnova}/poredjenje?prva={a}&druga={b}"
         self.assertIn(par.replace("&", "&amp;"), admin.get(kandidati).text)
-        potpis = re.search(r'name="potpis" value="([^"]+)"', admin.get(par).text)[1]
-        veza = self.posalji(admin, par, osnova + "/kreiranje", prva=a, druga=b, potpis=potpis)
+        veza = self.posalji(admin, par, osnova + "/kreiranje", prva=a, druga=b)
         detalji = veza.removeprefix("/administrator")
         self.assertIn(detalji, ana.get("/podudarnosti/moje").text)
         novi = "/zahtevi/novi/" + veza.split("/")[-1]

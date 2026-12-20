@@ -14,7 +14,7 @@ Dodatno pogledati [SQLite i transakcije](migracija-sqlite.md).
 
 Svaka klasa predstavlja tabelu, objekat jedan red. `__tablename__` čuva dogovoreno ime. `db.Column` određuje tip, dužinu i ograničenja svakog [atributa](docs/relacioni-model.md). Integer je ceo broj, String ograničen tekst, Text duži opis, Date datum, DateTime datum sa vremenom, a Boolean logička vrednost. `nullable=False` zabranjuje NULL, ali prazne tekstove treba posebno proveravati. `default=datetime.now` prosleđuje funkciju koju ORM poziva pri unosu, a `onupdate` ažurira vreme pri promeni odluke preko ORM-a. `server_default` baza primenjuje kada se kolona izostavi. Obe potvrde počinju od nule.
 
-`__table_args__` objedinjuje opcije tabele i ograničenja. Funkcija `dozvoljeno` od unapred definisanog imena kolone i liste oznaka pravi CHECK. U nju se ne prosleđuju korisnički unosi. Oznake se u SQLite porede tačno, uključujući razmake. Za tri logička polja CHECK ograničava vrednosti na 0 i 1.
+`__table_args__` objedinjuje opcije tabele i ograničenja. Svaki CHECK je napisan direktno uz model i čuva dozvoljene uloge, statuse ili logičke vrednosti. SQLite ih sprovodi i pri direktnom SQL upisu. Dužine teksta i formati datuma/vremena proveravaju se u serverskim rutama, pa direktni SQL upis može zaobići te provere.
 
 | Klasa | Kako objasniti vezu i ključ |
 |---|---|
@@ -123,7 +123,7 @@ Ako je Ana otvorila obrazac pre evidentiranja podudarnosti, novi POST čita tren
 | GET /prijave/pretraga | pretraga_prijava prikazuje aktivne prijave korisniku |
 | GET /administrator/prijave | sve_prijave omogućava administratoru filtriranje svih statusa |
 | GET /administrator/prijave/42/kandidati | kandidati polazi od aktivne prijave broj 42 |
-| GET /administrator/podudarnosti/poredjenje?prva=42&druga=57 | poredjenje_prijava prikazuje obe prijave i potpis |
+| GET /administrator/podudarnosti/poredjenje?prva=42&druga=57 | poredjenje_prijava prikazuje obe prijave |
 | POST /administrator/podudarnosti/kreiranje | evidentiraj_podudarnost čuva dozvoljeni par |
 | GET /administrator/podudarnosti | sve_podudarnosti prikazuje sve parove |
 | GET /administrator/podudarnosti/11 | admin_detalji prikazuje oba predmeta sa opisima |
@@ -147,7 +147,7 @@ Korisnička pretraga prvo bira samo brojeve aktivnih prijava. `javne_prijave` za
 
 Ovo je ograničena provera slobodnog teksta. Nadimci, sama imena, privatne adrese, drugačije napisani kontakti i informacije podeljene između polja mogu ostati prepoznatljivi. Dugački brojevi modela mogu biti sakriveni i kada su bezazleni. Ne unosite poverljive podatke ni u pretragu jer GET parametri ostaju u adresi i istoriji pregledača. Kod velikog broja prijava pretraga dela teksta i regularni izrazi mogu biti sporiji.
 
-### Podudarnosti i potpis poređenja
+### Podudarnosti i ponovna provera para
 
 U routes/podudarnosti.py `oznake` prosleđuje šablonima srpske nazive. `moje_veze` izdvaja brojeve prijava prijavljenog korisnika. Uslov OR proverava oba strana ključa para. Funkcija `broj_potencijalnih` koristi COUNT samo za POTENCIJALNA. U routes/paneli.py korisnicki_panel poziva je pri otvaranju table. Nema periodičnog osvežavanja ni slanja poruka.
 
@@ -157,7 +157,7 @@ U routes/podudarnosti.py `oznake` prosleđuje šablonima srpske nazive. `moje_ve
 
 `proveri_par(unos, upis)` čita dva različita pozitivna broja iz URL-a ili obrasca. Pri pregledu ih učitava bez zaključavanja. Pri upisu poziva zapocni_promenu pa ucitaj_par. Proverava aktivnost, različite tipove i različite vlasnike, prvo vraća gubitak pa pronalazak i odbija duplikat. Jedna prijava može učestvovati u više različitih parova.
 
-`potpis_poredjenja` uređuje svih deset atributa svake prijave istim redom i pretvara datume u ISO tekst. JSON precizno razdvaja vrednosti i uključuje oznaku namene i broj prijavljenog administratora. encode pretvara tekst u bajtove. HMAC-SHA256 iz postojećeg SECRET_KEY i tih bajtova pravi potpis. U skrivenom polju šalje se samo potpis uz brojeve para i zaseban CSRF token. Server ponavlja računanje nad ponovo pročitanim prijavama i poredi potpise funkcijom compare_digest. Izmena opisa, vlasnika, datuma ili identifikatora čini prethodno poređenje nevažećim. Potpis ne šifruje podatke i ne predstavlja saglasnost ili potvrdu vlasništva. Ako su sve vrednosti vraćene na prvobitne, potpis ne otkriva međukorake.
+Obrazac šalje identifikatore dve prijave i CSRF token. Pri POST-u `proveri_par` poziva `zapocni_promenu`, ponovo učitava obe prijave i proverava da i dalje postoje, da su aktivne, različitog tipa i različitih vlasnika, i da par nije već evidentiran. SQLite transakcija sprečava da drugi upis promeni stanje između ove provere i čuvanja para. Nema HMAC potpisa ni podatka o verziji prijave. Ako se opis promeni nakon što administrator otvori poređenje, POST i dalje može da evidentira par koji zadovoljava navedene uslove. Administrator treba ponovo da pregleda stranicu pre slanja kada sumnja da su podaci promenjeni.
 
 `evidentiraj_podudarnost` uzima administratora iz g.korisnik. Baza dodeljuje početni status. Postojeći jedinstveni ključ ostaje poslednja provera duplikata. Greška SQLITE_CONSTRAINT_UNIQUE i poslovni konflikti pozivaju `konflikt` koji radi rollback i vraća šablon errors/409.html sa objašnjenjem. Druge greške baze obrađuje postojeći rukovalac SQLAlchemyError. `odbij_podudarnost` na GET prikazuje upozorenje. Na POST proverava potvrdu, ponovo čita par pod BEGIN IMMEDIATE i proverava da nijedan povezani zahtev nema status različit od ODBIJEN. Menja samo status veze. Model nema poseban datum, razlog odbijanja ili polje za drugog administratora.
 
@@ -174,9 +174,9 @@ U app.py create_app poziva podesi_kljuceve(app) kada je folder instance spreman.
 3. sacuvaj_prvi_put(putanja) prvo otvara jedinstveni NamedTemporaryFile u istom direktorijumu. json.dump upisuje rečnik, close završava pisanje. delete_on_close=False u Pythonu 3.12+ omogućava da ime privremenog fajla ostane dostupno do izlaska iz with bloka. os.link dodaje konačno ime za već dovršen fajl bez prepisivanja. Kada dva procesa počnu istovremeno, jedan uspeva, a drugi dobija FileExistsError. Oba na kraju čitaju konačni fajl. Izlaskom iz bloka briše se samo privremeno ime. Potreban je lokalni sistem fajlova sa podrškom za čvrste veze, poput NTFS.
 4. podesi_kljuceve(app) pri testiranju odmah postavlja nezavisne vrednosti u memoriji i vraća se pre čitanja fajla ili okruženja. Pri redovnom radu za svako ime os.getenv bira eksplicitnu vrednost iz okruženja ili lokalno[ime]. Zamene ostaju u memoriji. Za ADMIN_REGISTRATION_ENABLED podrazumeva se 1. Svaka druga vrednost uklanja kod iz aktivne konfiguracije. Postojeće naloge ova funkcija ne čita niti menja. Nakon promene podešavanja ponovo pokrenuti proces.
 
-Primer za odbranu. Matija prvi put pokrene init-db. Nastanu privatni fajl i tabele. Naredni flask run učitava isti ključ, pa potpisi ostaju proverljivi dok važe. Tara u svom folderu dobija drugi par vrednosti. Ako nedostaje ceo fajl, to se smatra prvim pokretanjem. Ako postoji ali je neispravan, pokretanje se prekida.
+Primer za odbranu. Matija prvi put pokrene init-db. Nastanu privatni fajl i tabele. Naredni flask run učitava isti ključ za sesije i CSRF tokene. Tara u svom folderu dobija drugi par vrednosti. Ako nedostaje ceo fajl, to se smatra prvim pokretanjem. Ako postoji ali je neispravan, pokretanje se prekida.
 
- SECRET_KEY ostaje ključ za sesije, CSRF i HMAC potpise poređenja. Registracioni kod dopušta kreiranje naloga i ne služi za kasnije prijavljivanje. Nova instanca aplikacije u app.extensions dobija prazan rečnik pokusaji_registracije i svoju bravu brava_registracije. Lock iz threading omogućava samo jednoj niti pristup zaštićenom delu. Testovi tako mogu imati odvojene evidencije.
+ SECRET_KEY ostaje ključ za Flask sesije i CSRF tokene. Registracioni kod dopušta kreiranje naloga i ne služi za kasnije prijavljivanje. Nova instanca aplikacije u app.extensions dobija prazan rečnik pokusaji_registracije i svoju bravu brava_registracije. Lock iz threading omogućava samo jednoj niti pristup zaštićenom delu. Testovi tako mogu imati odvojene evidencije.
 
 U routes/autentifikacija.py administratorska_registracija_dostupna() nema parametre. current_app je aplikacija koja upravo obrađuje zahtev. kod je njena konfiguracija. isinstance prvo proverava da se radi o tekstu, len zahteva najmanje 16 znakova, isprintable isključuje kontrolne znakove. Poređenje sa strip() isključuje rubne razmake i kod sastavljen od samih razmaka. Poslednji uslov zabranjuje korišćenje ključa sesije kao koda. Rezultat je logička vrednost dostupno. Neispravno podešavanje ne utiče na druge naloge.
 
@@ -274,7 +274,7 @@ U routes/prijave.py kreiraj_prijavu(tip) dobija tip iz rute. procitaj_obrazac pr
 
 promeni_prijavu(prijava_id, brisanje) razlikuje izmenu od fizičkog brisanja. Ana može obrisati probni duplikat dok je aktivan i nema zavisne zapise. Kada administrator poveže prijavu, ona ostaje u bazi. Zatvaranje prilikom predaje samo menja status.
 
-**Zašto dva strana ključa prema PRIJAVA?** U routes/podudarnosti.py kandidati polaze od jedne prijave i nude odgovarajuće prijave suprotnog tipa. Poređenje proverava par i potpisuje prikazane podatke. Prilikom slanja proverava se da su i dalje važeći. Jedan ključ označava gubitak, drugi pronalazak. Podnosioci se čitaju iz te dve prijave. Korisnik evidentiran na samoj podudarnosti je administrator.
+**Zašto dva strana ključa prema PRIJAVA?** U routes/podudarnosti.py kandidati polaze od jedne prijave i nude odgovarajuće prijave suprotnog tipa. Prilikom slanja server ponovo proverava aktivnost, tip i vlasnika obe prijave i odsustvo duplikata. Jedan ključ označava gubitak, drugi pronalazak. Podnosioci se čitaju iz te dve prijave. Korisnik evidentiran na samoj podudarnosti je administrator. Opis se može promeniti između prikaza i slanja; tabela PRIJAVA nema kolonu za verziju ili vreme poslednje izmene.
 
 ### Tarin deo – od zahteva do dve potvrde
 

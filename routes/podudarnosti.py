@@ -1,8 +1,6 @@
-import hmac
-import json
 import sqlite3
 
-from flask import (Blueprint, abort, current_app, flash, g, redirect, render_template,
+from flask import (Blueprint, abort, flash, g, redirect, render_template,
                    request, url_for)
 from sqlalchemy.exc import IntegrityError
 
@@ -98,26 +96,13 @@ def proveri_par(unos, upis=False):
     return prva, druga
 
 
-def potpis_poredjenja(gubitak, pronalazak):
-    podaci = []
-    for p in (gubitak, pronalazak):
-        podaci.append([p.prijava_id, p.korisnik_id, p.tip_prijave, p.status_prijave,
-                       p.vrsta_predmeta, p.naziv_predmeta, p.opis_predmeta, p.mesto_dogadjaja,
-                       p.datum_dogadjaja.isoformat(), p.datum_prijave.isoformat()])
-    poruka = json.dumps(["poredjenje", g.korisnik.korisnik_id, podaci]).encode()
-    kljuc = current_app.secret_key
-    if isinstance(kljuc, str):
-        kljuc = kljuc.encode()
-    return hmac.new(kljuc, poruka, "sha256").hexdigest()
-
-
 @podudarnosti.get("/administrator/podudarnosti/poredjenje")
 def poredjenje_prijava():
     odgovor = proveri_pristup("ADMINISTRATOR")
     if odgovor:
         return odgovor
     a, b = proveri_par(request.args)
-    return render_template("podudarnosti/poredjenje.html", a=a, b=b, potpis=potpis_poredjenja(a, b))
+    return render_template("podudarnosti/poredjenje.html", a=a, b=b)
 
 
 @podudarnosti.post("/administrator/podudarnosti/kreiranje")
@@ -125,10 +110,8 @@ def evidentiraj_podudarnost():
     odgovor = proveri_pristup("ADMINISTRATOR")
     if odgovor:
         return odgovor
+    # Sve uslove para proveravamo ponovo nakon početka upisne transakcije.
     a, b = proveri_par(request.form, upis=True)
-    potpis = request.form.get("potpis", "")
-    if not potpis.isascii() or not hmac.compare_digest(potpis, potpis_poredjenja(a, b)):
-        konflikt("Poređenje više ne važi. Ponovo pregledajte obe prijave.")
     veza = Podudarnost(izgubljena_prijava_id=a.prijava_id, pronadjena_prijava_id=b.prijava_id,
                        korisnik_id=g.korisnik.korisnik_id)
     db.session.add(veza)

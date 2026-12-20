@@ -52,7 +52,7 @@ Otvorite [početnu stranicu](http://127.0.0.1:5000/). Zaustavite server sa Ctrl+
 
 ## Registracija i lokalne tajne
 
-Prvo pokretanje aplikacije ili init-db kreira `instance/konfiguracija.json`. Svaki član tima dobija svoj SECRET_KEY i zaseban administratorski kod od 16 nasumičnih slova i cifara. Oba ostaju ista posle ponovnog pokretanja. Fajl je privatan i čuva tajne u čitljivom obliku. Ne prikazujte ga na projektoru, ne šaljite ga, ne dodajte ga u Git i ne delite folder instance. Čuvajte privatnu rezervnu kopiju. Ako je fajl oštećen, vratite ispravnu kopiju ili proverite dozvole. Brisanje fajla dovodi do generisanja novih vrednosti pri narednom pokretanju i poništava ranije sesije i potpise poređenja.
+Prvo pokretanje aplikacije ili init-db kreira `instance/konfiguracija.json`. Svaki član tima dobija svoj SECRET_KEY i zaseban administratorski kod od 16 nasumičnih slova i cifara. Oba ostaju ista posle ponovnog pokretanja. Fajl je privatan i čuva tajne u čitljivom obliku. Ne prikazujte ga na projektoru, ne šaljite ga, ne dodajte ga u Git i ne delite folder instance. Čuvajte privatnu rezervnu kopiju. Ako je fajl oštećen, vratite ispravnu kopiju ili proverite dozvole. Brisanje fajla dovodi do generisanja novih vrednosti pri narednom pokretanju, prekida ranije sesije, a administratorski kod se ponovo kreira.
 
 - **Običan korisnik** — na [registraciji](http://127.0.0.1:5000/registracija) ostavite podrazumevani izbor, popunite kontaktna polja, unesite dvaput lozinku od 10 do 30 znakova, pa se prijavite.
 - **Administrator** — vlasnik lokalne instalacije u VS Code Exploreru privatno otvara instance → konfiguracija.json i kopira samo vrednost ADMIN_REGISTRATION_CODE bez navodnika. Zatvorite fajl pre prezentacije. Na istom obrascu izaberite Administrator i unesite kod uz ostale podatke. Za prijavljivanje koristite adresu e-pošte i lozinku naloga. Možete registrovati više administratora sa različitim adresama. Komanda `python -m flask --app app kreiraj-administratora` ostaje opciona za prvog administratora.
@@ -73,7 +73,9 @@ U aktiviranom okruženju pokrenite ceo skup.
 python -m unittest discover -s tests -v
 ```
 
-Testovi sami pripremaju `instance/lost_and_found_test.db` i privremene testne fajlove. Koristite jednu instancu testnog skupa u datom trenutku. Ne dodajte ručno administratora u testnu bazu jer se proverava kreiranje prvog administratora. Na problem sa vezama između fajlova reagujte proverom lokalnih putanja. Ne brišite baze i ne isključujte provere. Testovi koriste sopstveni administratorski kod.
+Testovi sami pripremaju `instance/lost_and_found_test.db` i privremene testne fajlove. Koristite jednu instancu testnog skupa u datom trenutku. Ne dodajte ručno administratora u testnu bazu jer se proverava kreiranje prvog administratora. Aplikacija odbija da testna i razvojna baza ili njihovi SQLite prateći fajlovi (journal, WAL i SHM) budu isti fizički fajl. Ne brišite baze i ne isključujte FK/CHECK provere. Testovi koriste sopstveni administratorski kod.
+
+Serverske forme proveravaju dužine i format unosa. SQLite i dalje sprovodi FK, UNIQUE, statusne i logičke CHECK uslove, ali direktni SQL upis ne prolazi sve validacije koje važe za korisnički obrazac. `init-db` kreira nedostajuće tabele i proverava integritet podataka; ne migrira niti poredi postojeću šemu sa modelima.
 
 ## Ponovljiva demonstracija
 
