@@ -8,6 +8,6 @@ U razvoju aplikacije Lost & Found korišćen je AI asistent za planiranje faza, 
 
 ## Osnov i otvorene stavke
 
-- Izvori su evidencija u [README](../README.md), [beleške za odbranu](odbrana.md), projektne instrukcije i rad u Fazi 9. U ovoj fazi korišćen je Codex. Iz evidencije nije moguće pouzdano utvrditi sve ranije modele ili procenat generisanog koda.
+- Izvori su evidencija u [README](../README.md), [objedinjenu projektnu dokumentaciju](dokumentacija-projekta.md) i [evidenciju testiranja](testiranje.md), projektne instrukcije i rad u Fazi 9. U ovoj fazi korišćen je Codex. Iz evidencije nije moguće pouzdano utvrditi sve ranije modele ili procenat generisanog koda.
 - Prema planu rada Matija je zadužen za prijave i podudarnosti, Tara za preuzimanje, a konfiguracija, autentifikacija, integracija, testiranje, izgled i dokumentacija su zajednički. Grana i potpis commita sami po sebi ne utvrđuju ko je napisao ili proverio pojedinačni deo.
 - Pre predaje oba člana treba da uporede nacrt sa obrascem fakulteta, navedu stvarno korišćene alate i svoj doprinos, potvrde koje su izmene samostalno pregledali, objasne rezultate provera i dopune eventualne primere prema zahtevu predmeta. Ne unositi tajne ni stvarne podatke probnih korisnika.

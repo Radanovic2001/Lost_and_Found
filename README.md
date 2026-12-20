@@ -99,17 +99,12 @@ Za čist početak koristite **zasebnu kopiju projekta bez instance i .venv**. Po
 10. Unesite mesto i termin prema lokalnom vremenu servera. Za probu izaberite tekući minut. Potvrdite predaju na jednom nalogu. Povucite saglasnost i proverite da drugi nalog posle osvežavanja nema pristup kontaktu i potvrdi. Ponovo prihvatite razmenu. Prva potvrda ostaje sačuvana.
 11. Potvrdite predaju na drugom nalogu. Proverite zatvaranje obe prijave i prikaz „Završena“ u detaljima zahteva kod administratora. Za Fazu 8 nisu potrebne izmene šeme postojeće baze iz Faze 7.
 
-## Dokumentacija i ograničenja
+## Projektna dokumentacija
 
-- [Detaljna i skraćena demonstracija](docs/demonstracija.md)
-- [Provere i ograničenja Faze 9](docs/testiranje.md)
-- [Nacrt izjave o korišćenju AI za pregled oba člana](docs/ai-statement-nacrt.md)
-
-- [SQLite, provere, transakcije i uputstvo za Taru](docs/migracija-sqlite.md)
-- [Odbrana funkcionalnosti faza 0–7](docs/odbrana.md)
-- [Opis projekta i podela rada](docs/opis-projekta.md)
-- [Poslovna pravila](docs/poslovna-pravila.md)
-- [ER dijagram](docs/er-model.png) i [relacioni model](docs/relacioni-model.md)
+- [Objedinjena projektna dokumentacija](docs/dokumentacija-projekta.md)
+- [Evidencija testiranja i ograničenja](docs/testiranje.md)
+- [ER dijagram](docs/er-model.png)
+- [Nacrt AI statementa](docs/ai-statement-nacrt.md)
 
 Lokalni studentski projekat nema ograničavanje pokušaja prijave, potvrdu adrese e-pošte, resetovanje lozinke ni produkciono podešavanje HTTPS-a. Ne koristite stvarne lične podatke. Slobodan tekst ne može se pouzdano anonimizovati. Ne delite aktivni SQLite fajl preko mrežnog ili sinhronizovanog direktorijuma. Git prenosi kod i dokumentaciju. Svako pokreće init-db lokalno.
 
@@ -121,4 +116,4 @@ U Fazi 7 AI je pomogao u administratorskoj obradi zahteva, proverama konkurentsk
 
 U Fazi 8 AI je pomogao pri izradi ruta, prikaza i testova za saglasnosti i primopredaju, proveri transakcija i pripremi objašnjenja za odbranu.
 
-AI je pomogao u automatizaciji lokalne konfiguracije, proveri istovremenog pokretanja i izolaciji testova. AI je pomogao u dopuni registracije obe uloge, proveri blokade, skrivenog unosa i prilagođavanju testova. AI je pomoć pri planiranju, proveri dokumentacije, izradi koda, testiranju i objašnjavanju rešenja. U migraciji je prilagodio konfiguraciju, ograničenja, pretragu i transakcije, testove i uputstva. Tim pregleda izmene, ponavlja demonstraciju i samostalno objašnjava kod. Za predaju pripremiti zaseban AI statement prema uputstvu fakulteta. [Detaljnija evidencija prethodnih faza](docs/odbrana.md#evidencija-korišćenja-veštačke-inteligencije).
+AI je pomogao u automatizaciji lokalne konfiguracije, proveri istovremenog pokretanja i izolaciji testova. AI je pomogao u dopuni registracije obe uloge, proveri blokade, skrivenog unosa i prilagođavanju testova. AI je pomoć pri planiranju, proveri dokumentacije, izradi koda, testiranju i objašnjavanju rešenja. U migraciji je prilagodio konfiguraciju, ograničenja, pretragu i transakcije, testove i uputstva. Tim pregleda izmene, ponavlja demonstraciju i samostalno objašnjava kod. Za predaju pripremiti zaseban AI statement prema uputstvu fakulteta. [Projektna dokumentacija i podela rada](docs/dokumentacija-projekta.md).

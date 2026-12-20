@@ -14,10 +14,8 @@ Pre početka programiranja AI agent mora pregledati sledeće fajlove:
 
 - README.md
 - docs/er-model.png
-- docs/opis-projekta.md
-- docs/poslovna-pravila.md
-- docs/relacioni-model.md
-- docs/migracija-sqlite.md
+- docs/dokumentacija-projekta.md
+- docs/testiranje.md
 
 Navedeni dokumenti predstavljaju osnovu za razvoj aplikacije.
 
@@ -70,7 +68,7 @@ Lokalne tajne se pri prvom pokretanju generišu u instance/konfiguracija.json (S
 
 Koristiti instance/lost_and_found.db za lokalni rad i instance/lost_and_found_test.db za testove. Ne deliti fajlove baze, dnevnike ili tajni ključ. Koristiti create_app(testiranje=True) pre povezivanja za svaki test sa upisom. Proveriti putanju, fizičku odvojenost fajlova, aktivne strane ključeve i CHECK na svakoj konekciji. Testovi izolacije koriste privremeni folder. Ne preskakati testove zbog odsustva serverske konfiguracije. Ne menjati niti brisati ranije baze ili rezervne kopije.
 
-U fazama 6 i 7 pre prve izmene pozvati zapocni_promenu(uloga) za zaštićene rute. Ona zatvara prethodno čitanje i preko zapocni_upis() pokreće BEGIN IMMEDIATE. Ponovo učitati nalog i relevantne zapise, proveriti vlasništvo, statuse, konkurentske zahteve i sporove u istoj transakciji. Ne započinjati novu transakciju unutar započetog upisa. Uspeh potvrditi jednim commit-om, a na grešku izvršiti rollback. Ne držati pravo upisa tokom ručnog unosa. Ne koristiti zaključavanje redova. Pogledati docs/migracija-sqlite.md.
+U fazama 6 i 7 pre prve izmene pozvati zapocni_promenu(uloga) za zaštićene rute. Ona zatvara prethodno čitanje i preko zapocni_upis() pokreće BEGIN IMMEDIATE. Ponovo učitati nalog i relevantne zapise, proveriti vlasništvo, statuse, konkurentske zahteve i sporove u istoj transakciji. Ne započinjati novu transakciju unutar započetog upisa. Uspeh potvrditi jednim commit-om, a na grešku izvršiti rollback. Ne držati pravo upisa tokom ručnog unosa. Ne koristiti zaključavanje redova. Pogledati docs/dokumentacija-projekta.md i README.md.
 
 Implementirati svih osam entiteta:
 

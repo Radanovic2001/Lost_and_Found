@@ -24,7 +24,7 @@ from models import (db, Korisnik, Prijava, Podudarnost, Zahtev, Dokaz, Spor,
 class TestModelaBezServera(unittest.TestCase):
     def test_relacioni_model(self):
         # Poređenje kolona sa odobrenim tabelama u dokumentaciji.
-        putanja = Path(__file__).resolve().parents[1] / "docs" / "relacioni-model.md"
+        putanja = Path(__file__).resolve().parents[1] / "docs" / "dokumentacija-projekta.md"
         dokument = putanja.read_text(encoding="utf-8")
         tabele = db.metadata.tables
         self.assertEqual(len(tabele), 8)

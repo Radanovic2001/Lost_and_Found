@@ -1,6 +1,6 @@
 # Faza 9 – evidencija provera
 
-Polazna verzija je lokalni commit `b5e0d70` na grani `tara-redizajn`. Pre izmena prošlo je 188 od 188 testova za 37,352 s. Posle ispravki u proveri sa snimanjem HTML odgovora prošlo je 190 od 190 testova za 33,557 s. Izvršavanje u CMD-u iz aktiviranog okruženja koristi `python -m unittest discover -s tests -v`. Za podatke koristite testnu bazu. Za ručnu probu pratite [demonstraciju](demonstracija.md) u zasebnom folderu.
+Polazna verzija je lokalni commit `b5e0d70` na grani `tara-redizajn`. Pre izmena prošlo je 188 od 188 testova za 37,352 s. Posle ispravki u proveri sa snimanjem HTML odgovora prošlo je 190 od 190 testova za 33,557 s. Izvršavanje u CMD-u iz aktiviranog okruženja koristi `python -m unittest discover -s tests -v`. Za podatke koristite testnu bazu. Za ručnu probu pratite [ponovljivu demonstraciju u README-u](../README.md#ponovljiva-demonstracija) u zasebnom folderu.
 
 Studentska varijanta na grani `tara-studentski` zadržava 190 testova. Poslednji puni prolaz: `python -m unittest discover -s tests` — 189 uspešno, jedan preskočen. `test_simbolicka_veza` je preskočen jer Windows okruženje ne dozvoljava kreiranje symlink-a bez dodatne privilegije; test hard link izolacije i provera putanje prolaze. Testovi poređenja sada proveravaju ponovnu proveru statusa, vlasnika, tipa i duplikata pri POST-u. Izmena opisa nakon GET-a više nije razlog za odbijanje, jer je uklonjen HMAC potpis poređenja. Direktni SQL test potvrđuje da dužine i format datuma proveravaju aplikacione forme, dok poslovni CHECK ostaje aktivan.
 
