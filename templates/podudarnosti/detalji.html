@@ -30,6 +30,8 @@
     {% if admin %}
     <div class="radnje"><a class="opasno" href="{{ url_for('podudarnosti.odbij_podudarnost', broj=v.podudarnost_id) }}">Odbij podudarnost</a></div>
     {% endif %}
+    {% elif v.status_podudarnosti == "ODBIJENA" and not admin and b.prijava_id in moje %}
+    <p class="poruka obavestenje">Ova podudarnost nije potvrđena. Vaša prijava pronađenog predmeta ostaje aktivna. Administrator će nastaviti postupak i može je povezati sa drugom prijavom.</p>
     {% endif %}
 </section>
 {% endblock %}

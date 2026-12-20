@@ -72,7 +72,9 @@ class TestPodudarnosti(ProbniPodaci):
             db.session.commit()
         self.assertEqual(self.korisnik.get(MOJE+"?strana=2").text.count("Podudarnost #"), 4)
         self.assertEqual(self.upravnik.get(ADMIN+"?strana=2").status_code, 200)
-        self.assertIn('<strong class="panel-link-broj">16</strong>', self.korisnik.get("/korisnik").text)
+        tabla = self.korisnik.get("/korisnik").text
+        self.assertIn("Moje podudarnosti", tabla)
+        self.assertNotIn("panel-link-broj", tabla)
 
     def test_obrnuti_redosled(self):
         obrazac = self.obrazac(self.b, self.a)
@@ -120,18 +122,28 @@ class TestPodudarnosti(ProbniPodaci):
                 self.odbij(broj)
         self.assertEqual(len(self.veze()), 1)
 
-    def test_brojac(self):
+    def test_moje_podudarnosti_na_kontrolnoj_tabli(self):
         iva, _ = self.pristup(self.iva)
         mila, _ = self.pristup(self.mila)
-        self.assertIn('<strong class="panel-link-broj">0</strong>', self.korisnik.get("/korisnik").text)
+        self.assertIn('aria-hidden="true">→</span>', self.korisnik.get("/korisnik").text)
         broj = self.kreiraj()
-        self.assertIn('<strong class="panel-link-broj">1</strong>', iva.get("/korisnik").text)
-        self.assertIn('<strong class="panel-link-broj">0</strong>', mila.get("/korisnik").text)
+        self.assertIn('aria-hidden="true">→</span>', iva.get("/korisnik").text)
+        self.assertIn('aria-hidden="true">→</span>', mila.get("/korisnik").text)
         self.kreiraj(self.nova(self.mila, "PRONALAZAK"))
-        self.assertIn('<strong class="panel-link-broj">2</strong>', self.korisnik.get("/korisnik").text)
+        self.assertIn('aria-hidden="true">→</span>', self.korisnik.get("/korisnik").text)
         self.odbij(broj)
-        self.assertIn('<strong class="panel-link-broj">1</strong>', self.korisnik.get("/korisnik").text)
-        self.assertIn('<strong class="panel-link-broj">0</strong>', iva.get("/korisnik").text)
+        self.assertIn('aria-hidden="true">→</span>', iva.get("/korisnik").text)
+        pronalazac, _ = self.pristup(self.iva)
+        detalji = pronalazac.get(f"/podudarnosti/{broj}")
+        self.assertIn("nije potvrđena", detalji.text)
+        self.assertIn("ostaje aktivna", detalji.text)
+        self.assertIn("Odbijena", pronalazac.get(MOJE).text)
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Prijava, self.b).status_prijave, "AKTIVNA")
+
+        drugi_gubitak = self.nova(self.mila, "GUBITAK")
+        obrazac = self.obrazac(drugi_gubitak, self.b)
+        self.assertEqual(self.upravnik.post(KREIRANJE, data=obrazac).status_code, 303)
 
     def test_privatnost(self):
         b = self.nova(self.iva, "PRONALAZAK", naziv_predmeta="tajno@example.org",

@@ -24,12 +24,6 @@ def moje_veze(korisnik_id):
                   Podudarnost.pronadjena_prijava_id.in_(moje))
 
 
-def broj_potencijalnih(korisnik_id):
-    upit = db.select(db.func.count(Podudarnost.podudarnost_id)).where(
-        moje_veze(korisnik_id), Podudarnost.status_podudarnosti == "POTENCIJALNA")
-    return db.session.scalar(upit)
-
-
 def konflikt(poruka):
     db.session.rollback()
     abort(409, description=poruka)

@@ -101,8 +101,10 @@ nav.navigacija .dugme { padding: 9px 20px; font-size: 1.125rem; font-weight: 500
 .stanje.potvrdjena { background: var(--uspeh-pozadina); color: var(--uspeh-tekst); }
 .stanje.odbijena { background: var(--greska-pozadina); color: var(--greska-tekst); }
 .u-pripremi { background: #eee8e2; color: var(--tekst-prigusen); }
-.opasno, .prijave .radnje a.opasno { color: var(--greska-tekst); }
-.opasno:hover { color: #64252b; }
+.opasno { color: white; }
+.opasno:hover { border-color: var(--vino); background: var(--vino); color: white; }
+.opasno:disabled { border-color: var(--ivica); background: var(--ivica); color: var(--tekst-prigusen); cursor: not-allowed; }
+.prijave .radnje a.opasno { color: var(--greska-tekst); }
 .kartica, .profil, .obrazac {
     border: 1px solid var(--ivica);
     border-radius: 14px;
@@ -262,6 +264,9 @@ nav.navigacija .dugme { padding: 9px 20px; font-size: 1.125rem; font-weight: 500
 .obrazac.pretraga { margin: 20px 0 24px; padding: clamp(18px, 2.5vw, 28px); }
 .filteri { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 15px; }
 .filteri input, .filteri select { min-width: 0; }
+.filteri.zahtevi-filteri { grid-template-columns: minmax(220px, 1fr) auto auto; align-items: end; }
+.zahtevi-filteri .polje { margin-bottom: 0; }
+.zahtevi-filteri button { width: auto; min-height: 44px; justify-self: start; padding: 9px 16px; }
 .stranice, .brojevi { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .stranice { justify-content: space-between; margin-top: 22px; color: var(--tekst-prigusen); }
 .stranice nav.brojevi { display: flex; width: auto; justify-content: flex-start; }
@@ -307,6 +312,7 @@ nav.navigacija .dugme { padding: 9px 20px; font-size: 1.125rem; font-weight: 500
     .proces-mreza { gap: 14px; }
 }
 @media (max-width: 650px) {
+    .filteri.zahtevi-filteri { grid-template-columns: 1fr; }
     .traka { flex-wrap: wrap; gap: 10px 16px; }
     nav.navigacija { width: 100%; justify-content: flex-start; gap: 8px 16px; font-size: 1rem; }
     nav.navigacija .dugme { padding: 8px 12px; font-size: 1rem; }

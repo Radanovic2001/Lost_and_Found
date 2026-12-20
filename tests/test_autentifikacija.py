@@ -107,10 +107,6 @@ class TestAktivnosti(unittest.TestCase):
         citanje = patch.object(db.session, "get", return_value=self.osoba)
         citanje.start()
         self.addCleanup(citanje.stop)
-        # Testovi trajanja sesije ostaju nezavisni od baze.
-        brojac = patch("routes.paneli.broj_potencijalnih", return_value=0)
-        brojac.start()
-        self.addCleanup(brojac.stop)
         self.klijent = app.test_client()
         with self.klijent.session_transaction() as sesija:
             sesija.permanent = True
