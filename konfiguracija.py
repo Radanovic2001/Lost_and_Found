@@ -35,9 +35,8 @@ def lokalne_vrednosti(folder):
     try:
         if putanja.is_symlink() or putanja.is_junction():
             raise ValueError
-        try:
-            putanja.stat()
-        except FileNotFoundError:
+        # Os.link objavljuje ceo privremeni fajl i neće zameniti postojeći.
+        if not putanja.exists():
             sacuvaj_prvi_put(putanja)
         podaci = json.loads(putanja.read_text(encoding="utf-8"))
         kljuc = podaci["SECRET_KEY"]

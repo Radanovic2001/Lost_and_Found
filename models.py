@@ -4,18 +4,19 @@ from flask_sqlalchemy import SQLAlchemy
 
 db = SQLAlchemy()
 
-OPCIJE = {"sqlite_autoincrement": True}
+SQLITE_OPCIJE_TABELA = {"sqlite_autoincrement": True}
 
 
-def dozvoljeno(kolona, vrednosti):
+def ogranicenje_vrednosti(kolona, vrednosti):
     # BINARY razlikuje velika i mala slova i završne razmake u tehničkim oznakama.
-    lista = ", ".join(f"'{vrednost}'" for vrednost in vrednosti)
-    return db.CheckConstraint(f"{kolona} COLLATE BINARY IN ({lista})", name=f"ck_{kolona}")
+    vrednosti_sql = ", ".join(f"'{vrednost}'" for vrednost in vrednosti)
+    uslov = f"{kolona} COLLATE BINARY IN ({vrednosti_sql})"
+    return db.CheckConstraint(uslov, name=f"ck_{kolona}")
 
 
 class Korisnik(db.Model):
     __tablename__ = "KORISNIK"
-    __table_args__ = (dozvoljeno("uloga", ["KORISNIK", "ADMINISTRATOR"]), OPCIJE)
+    __table_args__ = (ogranicenje_vrednosti("uloga", ["KORISNIK", "ADMINISTRATOR"]), SQLITE_OPCIJE_TABELA)
 
     korisnik_id = db.Column(db.Integer, primary_key=True)
     ime = db.Column(db.String(50), nullable=False)
@@ -29,9 +30,9 @@ class Korisnik(db.Model):
 class Prijava(db.Model):
     __tablename__ = "PRIJAVA"
     __table_args__ = (
-        dozvoljeno("tip_prijave", ["GUBITAK", "PRONALAZAK"]),
-        dozvoljeno("status_prijave", ["AKTIVNA", "U_PROCESU_PREUZIMANJA", "ZATVORENA"]),
-        OPCIJE,
+        ogranicenje_vrednosti("tip_prijave", ["GUBITAK", "PRONALAZAK"]),
+        ogranicenje_vrednosti("status_prijave", ["AKTIVNA", "U_PROCESU_PREUZIMANJA", "ZATVORENA"]),
+        SQLITE_OPCIJE_TABELA,
     )
 
     prijava_id = db.Column(db.Integer, primary_key=True)
@@ -52,8 +53,8 @@ class Podudarnost(db.Model):
     __tablename__ = "PODUDARNOST"
     __table_args__ = (
         db.UniqueConstraint("izgubljena_prijava_id", "pronadjena_prijava_id", name="uq_par"),
-        dozvoljeno("status_podudarnosti", ["POTENCIJALNA", "POTVRDJENA", "ODBIJENA"]),
-        OPCIJE,
+        ogranicenje_vrednosti("status_podudarnosti", ["POTENCIJALNA", "POTVRDJENA", "ODBIJENA"]),
+        SQLITE_OPCIJE_TABELA,
     )
 
     podudarnost_id = db.Column(db.Integer, primary_key=True)
@@ -70,8 +71,8 @@ class Podudarnost(db.Model):
 class Zahtev(db.Model):
     __tablename__ = "ZAHTEV"
     __table_args__ = (
-        dozvoljeno("status_zahteva", ["NA_CEKANJU", "U_OBRADI", "U_SPORU", "ODOBREN", "ODBIJEN"]),
-        OPCIJE,
+        ogranicenje_vrednosti("status_zahteva", ["NA_CEKANJU", "U_OBRADI", "U_SPORU", "ODOBREN", "ODBIJEN"]),
+        SQLITE_OPCIJE_TABELA,
     )
 
     zahtev_id = db.Column(db.Integer, primary_key=True)
@@ -90,7 +91,7 @@ class Zahtev(db.Model):
 
 class Dokaz(db.Model):
     __tablename__ = "DOKAZ"
-    __table_args__ = OPCIJE
+    __table_args__ = SQLITE_OPCIJE_TABELA
 
     dokaz_id = db.Column(db.Integer, primary_key=True)
     zahtev_id = db.Column(db.Integer, db.ForeignKey("ZAHTEV.zahtev_id"), nullable=False)
@@ -102,7 +103,7 @@ class Dokaz(db.Model):
 
 class Spor(db.Model):
     __tablename__ = "SPOR"
-    __table_args__ = (dozvoljeno("status_spora", ["OTVOREN", "RESEN"]), OPCIJE)
+    __table_args__ = (ogranicenje_vrednosti("status_spora", ["OTVOREN", "RESEN"]), SQLITE_OPCIJE_TABELA)
 
     spor_id = db.Column(db.Integer, primary_key=True)
     zahtev_id = db.Column(db.Integer, db.ForeignKey("ZAHTEV.zahtev_id"), nullable=False)
@@ -135,8 +136,8 @@ class Primopredaja(db.Model):
     __table_args__ = (
         db.CheckConstraint("potvrda_vlasnika IN (0, 1)", name="ck_vlasnik"),
         db.CheckConstraint("potvrda_pronalazaca IN (0, 1)", name="ck_pronalazac"),
-        dozvoljeno("status_primopredaje", ["U_DOGOVORU", "DOGOVORENA", "CEKA_POTVRDU", "ZAVRSENA"]),
-        OPCIJE,
+        ogranicenje_vrednosti("status_primopredaje", ["U_DOGOVORU", "DOGOVORENA", "CEKA_POTVRDU", "ZAVRSENA"]),
+        SQLITE_OPCIJE_TABELA,
     )
 
     primopredaja_id = db.Column(db.Integer, primary_key=True)
@@ -153,26 +154,28 @@ class Primopredaja(db.Model):
     administrator = db.relationship("Korisnik")
 
 
-# SQLite sam ne sprovodi dužine VARCHAR kolona. Granice čitamo iz modela.
+# SQLite ne sprovodi dužinu VARCHAR kolona, pa je dodajemo u CHECK uslove.
 for tabela in db.metadata.tables.values():
     for kolona in tabela.columns:
         ime = kolona.name
         tip = kolona.type
+
         if isinstance(tip, db.String):
             uslov = f"typeof({ime}) = 'text' AND instr({ime}, char(0)) = 0"
             if tip.length:
                 uslov += f" AND length({ime}) <= {tip.length}"
-        elif isinstance(tip, (db.Date, db.DateTime)):
+        elif isinstance(tip, db.DateTime):
             dan = f"substr({ime}, 1, 10)"
-            uslov = (f"{dan} >= '1000-01-01' AND date({dan}, '+0 days') IS {dan}")
-            if isinstance(tip, db.DateTime):
-                uslov += (f" AND length({ime}) IN (19, 26)"
-                          f" AND datetime(substr({ime}, 1, 19), '+0 seconds') IS substr({ime}, 1, 19)"
-                          f" AND (length({ime}) = 19 OR substr({ime}, 20) GLOB '.[0-9][0-9][0-9][0-9][0-9][0-9]')")
-            else:
-                uslov += f" AND length({ime}) = 10"
+            uslov = (f"{dan} >= '1000-01-01' AND date({dan}, '+0 days') IS {dan}"
+                     f" AND length({ime}) IN (19, 26)"
+                     f" AND datetime(substr({ime}, 1, 19), '+0 seconds') IS substr({ime}, 1, 19)"
+                     f" AND (length({ime}) = 19 OR substr({ime}, 20) GLOB '.[0-9][0-9][0-9][0-9][0-9][0-9]')")
+        elif isinstance(tip, db.Date):
+            dan = f"substr({ime}, 1, 10)"
+            uslov = f"{dan} >= '1000-01-01' AND date({dan}, '+0 days') IS {dan} AND length({ime}) = 10"
         else:
             continue
+
         if kolona.nullable:
             uslov = f"{ime} IS NULL OR ({uslov})"
         tabela.append_constraint(db.CheckConstraint(uslov, name=f"ck_{tabela.name}_{ime}"))

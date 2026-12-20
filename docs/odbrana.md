@@ -266,7 +266,7 @@ U app.py poziv create_app(testiranje=False) vraća Flask aplikaciju. Pre registr
 
 U routes/autentifikacija.py proveravamo lozinku prema hešu. U sesiji su identifikator i vreme aktivnosti. ucitaj_korisnika po ključu čita nalog u g.korisnik, a posle 3.600 sekundi neaktivnosti čisti sesiju. proveri_pristup poredi ulogu. Vlasništvo nad konkretnim zapisom proverava sama ruta. Primer za odbranu je izmena sopstvene prijave u poređenju sa pristupom tuđoj prijavi sa istom korisničkom ulogom.
 
-**Zašto ponovo čitamo podatke?** Dok je obrazac otvoren, drugi učesnik može promeniti stanje. zapocni_promenu završava ranije čitanje, preko baza.py traži BEGIN IMMEDIATE i učitava nalog ponovo. Tek tada proveravamo povezane zapise. commit potvrđuje celinu, rollback poništava nepotvrđene izmene. SQLite aktivira strane ključeve za svaku novu konekciju u pripremi_vezu. CHECK proverava dozvoljene vrednosti. Probajte da objasnite razliku između pogrešnog stranog ključa i pogrešnog statusa.
+**Zašto ponovo čitamo podatke?** Dok je obrazac otvoren, drugi učesnik može promeniti stanje. zapocni_promenu završava ranije čitanje, preko baza.py traži BEGIN IMMEDIATE i učitava nalog ponovo. Tek tada proveravamo povezane zapise. commit potvrđuje celinu, rollback poništava nepotvrđene izmene. SQLite aktivira strane ključeve za svaku novu konekciju u ukljuci_provere. CHECK proverava dozvoljene vrednosti. Probajte da objasnite razliku između pogrešnog stranog ključa i pogrešnog statusa.
 
 ### Matijin deo – prijave i podudarnosti
 

@@ -3,8 +3,6 @@
 from datetime import datetime
 
 from flask import Blueprint, abort, flash, g, make_response, redirect, render_template, request, url_for
-from sqlalchemy.exc import SQLAlchemyError
-
 from models import Podudarnost, Prijava, Primopredaja, Saglasnost, Spor, Zahtev, db
 from routes.autentifikacija import proveri_pristup, zapocni_promenu
 from routes.zahtevi import (STATUSI_PRIMOPREDAJE, konflikt, povezani_zahtevi,
@@ -91,57 +89,53 @@ def detalji(zahtev_id):
     upis = request.method == "POST"
     if upis:
         zapocni_promenu("KORISNIK")
-    try:
-        zahtev, veza, gubitak, nalaz = ucitaj_zahtev(zahtev_id)
-        broj = g.korisnik.korisnik_id
-        if broj not in (gubitak.korisnik_id, nalaz.korisnik_id):
-            db.session.rollback()
-            abort(403)
-        odluke, predaja = stanje_primopredaje(zahtev_id, gubitak.korisnik_id, nalaz.korisnik_id)
-        kraj = predaja is not None and predaja.status_primopredaje == "ZAVRSENA"
-        proveri_proces(zahtev, veza, gubitak, nalaz, kraj)
-        obe = all(odluke.values())
-        if not upis:
-            druga = nalaz if broj == gubitak.korisnik_id else gubitak
-            odgovor = make_response(render_template(
-                "primopredaje/detalji.html", zahtev_id=zahtev_id, predaja=predaja,
-                statusi=STATUSI_PRIMOPREDAJE, kraj=kraj, moja=odluke[broj], obe=obe,
-                vlasnik=broj == gubitak.korisnik_id,
-                kontakt=druga.korisnik if obe else None, sada=datetime.now()))
-            odgovor.headers["Cache-Control"] = "no-store"
-            return odgovor
-        if kraj:
-            konflikt("Primopredaja je završena.")
-        radnja = request.form.get("radnja")
-        if radnja == "saglasnost":
-            poruka = saglasnost(zahtev, odluke, predaja)
-        elif not obe or not predaja:
-            konflikt("Potrebna je obostrana saglasnost.")
-        elif radnja == "potvrda":
-            poruka = potvrdi(predaja, gubitak, nalaz)
-        elif radnja == "dogovor":
-            if predaja.potvrda_vlasnika or predaja.potvrda_pronalazaca:
-                konflikt("Posle prve potvrde dogovor je zaključan.")
-            mesto = request.form.get("mesto", "").strip()
-            vreme = request.form.get("termin", "")
-            try:
-                termin = datetime.strptime(vreme, "%Y-%m-%dT%H:%M")
-            except ValueError:
-                termin = None
-            if not termin or not 1 <= len(mesto) <= 200 or not mesto.isprintable():
-                db.session.rollback()
-                return render_template("primopredaje/dogovor.html", mesto=mesto,
-                                       vreme=vreme, greska=True), 422
-            predaja.mesto_predaje = mesto
-            predaja.termin_predaje = termin
-            predaja.status_primopredaje = "DOGOVORENA"
-            poruka = "Dogovor je sačuvan."
-        else:
-            db.session.rollback()
-            abort(400)
-        db.session.commit()
-    except SQLAlchemyError:
+    zahtev, veza, gubitak, nalaz = ucitaj_zahtev(zahtev_id)
+    broj = g.korisnik.korisnik_id
+    if broj not in (gubitak.korisnik_id, nalaz.korisnik_id):
         db.session.rollback()
-        raise
+        abort(403)
+    odluke, predaja = stanje_primopredaje(zahtev_id, gubitak.korisnik_id, nalaz.korisnik_id)
+    kraj = predaja is not None and predaja.status_primopredaje == "ZAVRSENA"
+    proveri_proces(zahtev, veza, gubitak, nalaz, kraj)
+    obe = all(odluke.values())
+    if not upis:
+        druga = nalaz if broj == gubitak.korisnik_id else gubitak
+        odgovor = make_response(render_template(
+            "primopredaje/detalji.html", zahtev_id=zahtev_id, predaja=predaja,
+            statusi=STATUSI_PRIMOPREDAJE, kraj=kraj, moja=odluke[broj], obe=obe,
+            vlasnik=broj == gubitak.korisnik_id,
+            kontakt=druga.korisnik if obe else None, sada=datetime.now()))
+        odgovor.headers["Cache-Control"] = "no-store"
+        return odgovor
+    if kraj:
+        konflikt("Primopredaja je završena.")
+    radnja = request.form.get("radnja")
+    if radnja == "saglasnost":
+        poruka = saglasnost(zahtev, odluke, predaja)
+    elif not obe or not predaja:
+        konflikt("Potrebna je obostrana saglasnost.")
+    elif radnja == "potvrda":
+        poruka = potvrdi(predaja, gubitak, nalaz)
+    elif radnja == "dogovor":
+        if predaja.potvrda_vlasnika or predaja.potvrda_pronalazaca:
+            konflikt("Posle prve potvrde dogovor je zaključan.")
+        mesto = request.form.get("mesto", "").strip()
+        vreme = request.form.get("termin", "")
+        try:
+            termin = datetime.strptime(vreme, "%Y-%m-%dT%H:%M")
+        except ValueError:
+            termin = None
+        if not termin or not 1 <= len(mesto) <= 200 or not mesto.isprintable():
+            db.session.rollback()
+            return render_template("primopredaje/dogovor.html", mesto=mesto,
+                                   vreme=vreme, greska=True), 422
+        predaja.mesto_predaje = mesto
+        predaja.termin_predaje = termin
+        predaja.status_primopredaje = "DOGOVORENA"
+        poruka = "Dogovor je sačuvan."
+    else:
+        db.session.rollback()
+        abort(400)
+    db.session.commit()
     flash(poruka, "uspeh")
     return redirect(url_for("primopredaje.detalji", zahtev_id=zahtev_id), code=303)

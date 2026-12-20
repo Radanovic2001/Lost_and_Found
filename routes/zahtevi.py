@@ -3,8 +3,6 @@
 from datetime import datetime
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
-from sqlalchemy.exc import SQLAlchemyError
-
 from baza import normalizuj
 from models import Dokaz, Podudarnost, Prijava, Primopredaja, Saglasnost, Spor, Zahtev, db
 from routes.autentifikacija import proveri_pristup, zapocni_promenu
@@ -118,11 +116,7 @@ def preuzmi_zahtev(zahtev_id):
         konflikt("Prijave ili podudarnost su u međuvremenu promenjene.")
     zahtev.status_zahteva = "U_OBRADI"
     zahtev.korisnik_id = g.korisnik.korisnik_id
-    try:
-        db.session.commit()
-    except SQLAlchemyError:
-        db.session.rollback()
-        raise
+    db.session.commit()
     flash("Zahtev je preuzet u obradu.", "uspeh")
     return redirect(url_for("zahtevi.administratorski_detalji", zahtev_id=zahtev_id), code=303)
 
@@ -193,11 +187,7 @@ def odluci_o_zahtevu(zahtev_id):
         zahtev.status_zahteva = "ODBIJEN"
         zahtev.datum_odluke = datetime.now()
         zahtev.opis_odluke = opis
-    try:
-        db.session.commit()
-    except SQLAlchemyError:
-        db.session.rollback()
-        raise
+    db.session.commit()
     flash("Odluka o zahtevu je sačuvana.", "uspeh")
     return redirect(url_for("zahtevi.administratorski_detalji", zahtev_id=zahtev_id), code=303)
 
@@ -233,11 +223,7 @@ def pokreni_spor(zahtev_id):
     db.session.add(Spor(zahtev_id=zahtev_id, korisnik_id=g.korisnik.korisnik_id,
                         razlog_spora=razlog, status_spora="OTVOREN"))
     zahtev.status_zahteva = "U_SPORU"
-    try:
-        db.session.commit()
-    except SQLAlchemyError:
-        db.session.rollback()
-        raise
+    db.session.commit()
     flash("Spor je pokrenut.", "uspeh")
     return redirect(url_for("zahtevi.administratorski_detalji", zahtev_id=zahtev_id), code=303)
 
@@ -265,11 +251,7 @@ def resi_spor(spor_id):
     spor.resenje_spora = resenje
     zahtev.status_zahteva = "U_OBRADI"
     zahtev.korisnik_id = g.korisnik.korisnik_id
-    try:
-        db.session.commit()
-    except SQLAlchemyError:
-        db.session.rollback()
-        raise
+    db.session.commit()
     flash("Spor je rešen, a zahtev je vraćen u obradu.", "uspeh")
     return redirect(url_for("zahtevi.administratorski_detalji", zahtev_id=zahtev.zahtev_id), code=303)
 
@@ -291,11 +273,7 @@ def dodaj_dokaz(zahtev_id):
     if zahtev.status_zahteva not in ("U_OBRADI", "U_SPORU"):
         konflikt("Dodatne dokaze možete dostaviti samo tokom obrade ili spora.")
     db.session.add(Dokaz(zahtev_id=zahtev_id, vrsta_dokaza=vrsta, opis_dokaza=opis))
-    try:
-        db.session.commit()
-    except SQLAlchemyError:
-        db.session.rollback()
-        raise
+    db.session.commit()
     flash("Dodatni dokaz je sačuvan.", "uspeh")
     return redirect(url_for("zahtevi.moje_zahteve"), code=303)
 
@@ -428,17 +406,13 @@ def podneti_zahtev(podudarnost_id):
         status_zahteva="NA_CEKANJU",
     )
     db.session.add(zahtev)
-    try:
-        db.session.flush()
-        db.session.add(Dokaz(
-            zahtev_id=zahtev.zahtev_id,
-            vrsta_dokaza=podaci["vrsta_dokaza"],
-            opis_dokaza=podaci["opis_dokaza"],
-        ))
-        db.session.commit()
-    except SQLAlchemyError:
-        db.session.rollback()
-        raise
+    db.session.flush()
+    db.session.add(Dokaz(
+        zahtev_id=zahtev.zahtev_id,
+        vrsta_dokaza=podaci["vrsta_dokaza"],
+        opis_dokaza=podaci["opis_dokaza"],
+    ))
+    db.session.commit()
 
     flash("Zahtev i dokaz su sačuvani.", "uspeh")
     return redirect(url_for("zahtevi.moje_zahteve"), code=303)
