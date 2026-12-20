@@ -198,4 +198,4 @@ Prema dogovorenoj podeli projekta, Matija vodi proces prijave predmeta: prijave,
 
 ## Pokretanje i testiranje
 
-Uputstvo za instalaciju, lokalne tajne, pokretanje i demonstraciju nalazi se u [README-u](../README.md). Evidencija obuhvata testove funkcionalnosti, zaštite i poznata ograničenja u [docs/testiranje.md](testiranje.md). Nacrt izjave o korišćenju AI nalazi se u [docs/ai-statement-nacrt.md](ai-statement-nacrt.md).
+Uputstvo za instalaciju, lokalne tajne, pokretanje i demonstraciju nalazi se u [README-u](../README.md). Evidencija obuhvata testove funkcionalnosti, zaštite i poznata ograničenja u [evidenciji testiranja](testiranje.md). AI statement se predaje kao zaseban dokument prema uputstvu predmeta.
