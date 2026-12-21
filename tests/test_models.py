@@ -15,7 +15,7 @@ from sqlalchemy.schema import CreateTable
 from werkzeug.security import generate_password_hash
 
 from app import create_app
-from routes.autentifikacija import METOD_HESIRANJA
+from routes.autentifikacija import METOD_HESIRANJA, validiraj_registraciju
 from baza import RAZVOJNA, TESTNA, proveri_putanju, kreiraj_tabele, proveri_vezu
 from models import (db, Korisnik, Prijava, Podudarnost, Zahtev, Dokaz, Spor,
                     Saglasnost, Primopredaja)
@@ -24,7 +24,7 @@ from models import (db, Korisnik, Prijava, Podudarnost, Zahtev, Dokaz, Spor,
 class TestModelaBezServera(unittest.TestCase):
     def test_relacioni_model(self):
         # Poređenje kolona sa odobrenim tabelama u dokumentaciji.
-        putanja = Path(__file__).resolve().parents[1] / "docs" / "dokumentacija-projekta.md"
+        putanja = Path(__file__).resolve().parents[1] / "docs" / "dokumentacija_projekta.md"
         dokument = putanja.read_text(encoding="utf-8")
         tabele = db.metadata.tables
         self.assertEqual(len(tabele), 8)
@@ -181,8 +181,9 @@ class TestSQLiteModeli(unittest.TestCase):
 
     def test_neispravni_unosi(self):
         for polje, vrednost, kod in [
-            ("ime", None, sqlite3.SQLITE_CONSTRAINT_NOTNULL), ("ime", "A" * 51, sqlite3.SQLITE_CONSTRAINT_CHECK),
-            ("uloga", "korisnik", sqlite3.SQLITE_CONSTRAINT_CHECK), ("uloga", "KORISNIK ", sqlite3.SQLITE_CONSTRAINT_CHECK),
+            ("ime", None, sqlite3.SQLITE_CONSTRAINT_NOTNULL),
+            ("uloga", "korisnik", sqlite3.SQLITE_CONSTRAINT_CHECK),
+            ("uloga", "KORISNIK ", sqlite3.SQLITE_CONSTRAINT_CHECK),
             ("uloga", "GOST", sqlite3.SQLITE_CONSTRAINT_CHECK)
         ]:
             with self.subTest(polje=polje, vrednost=vrednost):
@@ -193,6 +194,19 @@ class TestSQLiteModeli(unittest.TestCase):
                         db.session.add(osoba)
                         db.session.flush()
                 self.assertEqual(greska.exception.orig.sqlite_errorcode, kod)
+
+        podaci = {
+            "ime": "A" * 51,
+            "prezime": "Petrovic",
+            "email": "ana@example.com",
+            "telefon": "0601234567",
+        }
+        lozinka = "ProbnaLozinka123"
+
+        self.assertIn("ime", validiraj_registraciju(podaci, lozinka, lozinka))
+
+        podaci["ime"] = "A" * 50
+        self.assertNotIn("ime", validiraj_registraciju(podaci, lozinka, lozinka))
 
         for zapis in [Dokaz(zahtev_id=-1, vrsta_dokaza="Opis", opis_dokaza="Džep"),
                       Prijava(korisnik_id=-1, tip_prijave="GUBITAK", vrsta_predmeta="Torba",
