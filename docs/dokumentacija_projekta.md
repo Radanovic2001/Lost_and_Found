@@ -49,7 +49,12 @@ Korisnici sami unose mesto i termin. Obe potvrde su potrebne za završetak, a po
 
 ## ER i relacioni model
 
-ER dijagram je dostupan kao [slika](er-model.png). Sledeći pregled navodi sva polja modela, primarne i strane ključeve i bitna ograničenja. `NULL` označava opcionu vrednost; polja koja nisu označena kao opciona obavezna su.
+Polazni ER model izrađen je u fazi modelovanja poslovnog sistema. Tokom razvoja aplikacije model je prilagođen realizovanim funkcionalnostima, što je prikazano implementiranim ER modelom.
+
+- [Polazni ER model](er_model_polazni.png)
+- [Implementirani ER model](er_model_implementirani.png)
+
+Sledeći pregled navodi sva polja implementiranog modela, primarne i strane ključeve i bitna ograničenja. `NULL` označava opcionu vrednost; polja koja nisu označena kao opciona obavezna su.
 
 ## Tabela KORISNIK
 

@@ -51,7 +51,7 @@ Za registraciju administratora izaberite ulogu `Administrator` i unesite `ADMIN_
 
 ## Probni podaci
 
-Za demonstraciju koristite izmišljena imena, kontakte i predmete. Na primer, Ana može prijaviti izgubljen „Plavi časovnik“, a Iva pronađeni „Ručni sat“ sa opisom „Okrugli sat sa plavim kaišem“. Administrator povezuje prijave, Ana podnosi zahtev sa dokazom, a korisnici prolaze saglasnosti i primopredaju. Detaljan proces i pravila nalaze se u [projektnoj dokumentaciji](docs/dokumentacija-projekta.md).
+Za demonstraciju koristite izmišljena imena, kontakte i predmete. Na primer, Ana može prijaviti izgubljen „Plavi časovnik“, a Iva pronađeni „Ručni sat“ sa opisom „Okrugli sat sa plavim kaišem“. Administrator povezuje prijave, Ana podnosi zahtev sa dokazom, a korisnici prolaze saglasnosti i primopredaju. Detaljan proces i pravila nalaze se u [projektnoj dokumentaciji](docs/dokumentacija_projekta.md).
 
 ## Testiranje
 
@@ -72,8 +72,14 @@ Testovi koriste izdvojenu testnu bazu. Ne pokrećite istovremeno više instanci 
 
 ## Dokumentacija
 
-- [Projektna dokumentacija i ER model](docs/dokumentacija-projekta.md)
-- [ER dijagram](docs/er-model.png)
+- [Projektna dokumentacija](docs/dokumentacija_projekta.md)
+- [Dijagram konteksta](docs/dijagram_konteksta.png)
+- [DTP prvog nivoa](docs/dtp_prvog_nivoa.png)
+- [DTP drugog nivoa – prijava predmeta](docs/dtp_drugog_nivoa_prijava.png)
+- [DTP drugog nivoa – preuzimanje predmeta](docs/dtp_drugog_nivoa_preuzimanje.png)
+- [Polazni ER model](docs/er_model_polazni.png)
+- [Implementirani ER model](docs/er_model_implementirani.png)
 - [Evidencija testiranja](docs/testiranje.md)
+- [Obrazloženje dijagrama](docs/obrazlozenje_dijagrama.docx)
 
 AI statement se predaje kao zaseban dokument prema uputstvu predmeta.
