@@ -1,4 +1,4 @@
-"""SQLite konekcije, provera strukture i kratke transakcije upisa."""
+"""SQLite konekcije, provera integriteta i transakcije upisa."""
 
 import sqlite3
 import unicodedata

@@ -186,9 +186,9 @@ Lokalna baza i konfiguracija sa tajnama nalaze se u `instance/`; testovi koriste
 ## Studentska verzija i ograničenja
 
 - Aplikacija je namenjena lokalnom pokretanju i demonstraciji. Nema potvrdu adrese e-pošte, obnovu zaboravljene lozinke ni produkciono HTTPS podešavanje.
-- HTML/Flask forme proveravaju dužinu i format unosa. SQLite više nema opšta CHECK ograničenja za dužinu teksta i format datuma/vremena; direktni SQL upis može zaobići te validacije, ali FK, UNIQUE i poslovni CHECK uslovi ostaju.
+- Validacija dužine teksta i formata datuma i vremena vrši se na nivou aplikacije. Direktni SQL upis može zaobići te validacije, ali FK, UNIQUE i poslovna CHECK ograničenja ostaju.
 - `init-db` kreira nedostajuće tabele i proverava integritet, ali ne migrira postojeću šemu. Baza napravljena ranijom verzijom može zadržati svoja ograničenja.
-- HMAC potpis prikazanog poređenja je uklonjen. Pri POST-u se transakciono ponovo proveravaju obe prijave, statusi, tipovi, vlasnici i duplikat. Pošto prijava nema polje verzije, izmena opisa posle otvaranja poređenja sama po sebi ne sprečava POST; administrator treba ponovo da pregleda podatke.
+- Pri evidentiranju podudarnosti ponovo se proveravaju obe prijave, njihovi statusi, tipovi, vlasnici i postojanje duplikata. Sistem ne evidentira verzije prijava, zbog čega administrator treba ponovo da pregleda podatke ako je u međuvremenu došlo do izmene opisa.
 - Odbijena podudarnost ostaje u istoriji i blokira izmenu ili brisanje obe prijave. Prijava pronalaska ostaje aktivna i može učestvovati u drugoj podudarnosti.
 - Slobodan tekst ne može se potpuno anonimizovati automatski. Korisnici ne treba da unose kontakte ili poverljive detalje u javno prikazana polja naziva i mesta.
 
